@@ -4,6 +4,7 @@ dist/
 release/
 .ui-audit/
 .vitest/
+*.tsbuildinfo
 *.log
 *.tmp
 *.webm
