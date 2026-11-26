@@ -1,0 +1,15 @@
+node_modules/
+out/
+dist/
+release/
+.ui-audit/
+.vitest/
+*.log
+*.tmp
+*.webm
+*.mp4
+*.mkv
+selftest-*
+.DS_Store
+Thumbs.db
+.gemini/memories

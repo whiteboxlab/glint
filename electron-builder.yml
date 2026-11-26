@@ -1,0 +1,38 @@
+appId: dev.whitebox.glint
+productName: Glint
+copyright: Copyright © 2026 WhiteBox
+directories:
+  output: dist
+  buildResources: assets
+files:
+  - out/**/*
+  - assets/icon.ico
+  - assets/icon-256.png
+  - package.json
+asarUnpack:
+  - node_modules/ffmpeg-static/**/*
+win:
+  icon: assets/icon.ico
+  target:
+    - target: nsis
+      arch:
+        - x64
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  perMachine: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Glint
+  uninstallDisplayName: Glint
+  artifactName: Glint-${version}-Setup.exe
+mac:
+  icon: assets/icon-256.png
+  category: public.app-category.video
+  target:
+    - dmg
+linux:
+  icon: assets/icon-256.png
+  category: AudioVideo
+  target:
+    - AppImage
