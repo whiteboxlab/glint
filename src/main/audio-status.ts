@@ -1,11 +1,22 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'child_process';
+import type { SystemAudioEndpointStatus } from '../shared/types';
 
-const WIN_MUTE_HELPER_SCRIPT = `
+export const DEFAULT_AUDIO_ENDPOINT_STATUS: SystemAudioEndpointStatus = {
+  muted: false,
+  consoleId: '',
+  consoleName: '',
+  commId: '',
+  commName: '',
+  splitDevice: false
+};
+
+const WIN_AUDIO_HELPER_SCRIPT = `
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 Add-Type -TypeDefinition @"
 using System;
 using System.Runtime.InteropServices;
 
-public class GlintAudioEndpoint {
+public class GlintCoreAudio {
     [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
     private class MMDeviceEnumerator {}
 
@@ -20,6 +31,30 @@ public class GlintAudioEndpoint {
     private interface IMMDevice {
         [PreserveSig]
         int Activate(ref Guid iid, int dwClsCtx, IntPtr pActivationParams, [MarshalAs(UnmanagedType.IUnknown)] out object ppInterface);
+        [PreserveSig]
+        int OpenPropertyStore(int stgmAccess, out IPropertyStore ppProperties);
+        [PreserveSig]
+        int GetId([MarshalAs(UnmanagedType.LPWStr)] out string ppstrId);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PROPERTYKEY {
+        public Guid fmtid;
+        public uint pid;
+    }
+
+    [StructLayout(LayoutKind.Explicit)]
+    private struct PROPVARIANT {
+        [FieldOffset(0)] public ushort vt;
+        [FieldOffset(8)] public IntPtr ptr;
+    }
+
+    [Guid("886d8eeb-8cf2-4446-8d02-cdba1dbdcf99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IPropertyStore {
+        int GetCount(out uint cProps);
+        int GetAt(uint iProp, out PROPERTYKEY pkey);
+        [PreserveSig]
+        int GetValue(ref PROPERTYKEY key, out PROPVARIANT pv);
     }
 
     [Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
@@ -31,21 +66,58 @@ public class GlintAudioEndpoint {
         int GetMute([MarshalAs(UnmanagedType.Bool)] out bool pbMute);
     }
 
-    public static int IsMasterMuted() {
+    [DllImport("ole32.dll")]
+    private static extern int PropVariantClear(ref PROPVARIANT pvar);
+
+    private static string GetFriendlyName(IMMDevice dev) {
+        try {
+            IPropertyStore store;
+            if (dev.OpenPropertyStore(0, out store) != 0 || store == null) return "";
+            var key = new PROPERTYKEY { fmtid = new Guid("a45c254e-df1c-4efd-8020-67d146a850e0"), pid = 14 };
+            PROPVARIANT pv;
+            if (store.GetValue(ref key, out pv) != 0) return "";
+            string name = "";
+            if (pv.vt == 31 && pv.ptr != IntPtr.Zero) {
+                name = Marshal.PtrToStringUni(pv.ptr) ?? "";
+            }
+            PropVariantClear(ref pv);
+            return name;
+        } catch {
+            return "";
+        }
+    }
+
+    public static string QueryLine() {
+        int mutedFlag = 0;
+        string consoleId = "";
+        string consoleName = "";
+        string commId = "";
+        string commName = "";
         try {
             var enumerator = (IMMDeviceEnumerator)(new MMDeviceEnumerator());
-            IMMDevice device;
-            if (enumerator.GetDefaultAudioEndpoint(0, 1, out device) != 0 || device == null) return 0;
-            Guid iid = typeof(IAudioEndpointVolume).GUID;
-            object obj;
-            if (device.Activate(ref iid, 23, IntPtr.Zero, out obj) != 0 || obj == null) return 0;
-            var vol = (IAudioEndpointVolume)obj;
-            bool muted;
-            if (vol.GetMute(out muted) != 0) return 0;
-            return muted ? 1 : 0;
+            IMMDevice consoleDev;
+            if (enumerator.GetDefaultAudioEndpoint(0, 0, out consoleDev) == 0 && consoleDev != null) {
+                consoleDev.GetId(out consoleId);
+                consoleName = GetFriendlyName(consoleDev);
+                Guid iid = typeof(IAudioEndpointVolume).GUID;
+                object obj;
+                if (consoleDev.Activate(ref iid, 23, IntPtr.Zero, out obj) == 0 && obj != null) {
+                    bool muted;
+                    if (((IAudioEndpointVolume)obj).GetMute(out muted) == 0 && muted) {
+                        mutedFlag = 1;
+                    }
+                }
+            }
+            IMMDevice commDev;
+            if (enumerator.GetDefaultAudioEndpoint(0, 2, out commDev) == 0 && commDev != null) {
+                commDev.GetId(out commId);
+                commName = GetFriendlyName(commDev);
+            }
         } catch {
-            return 0;
+            // graceful fallback
         }
+        Func<string, string> b64 = (s) => Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(s ?? ""));
+        return mutedFlag + "|" + b64(consoleId) + "|" + b64(consoleName) + "|" + b64(commId) + "|" + b64(commName);
     }
 }
 "@
@@ -54,46 +126,71 @@ public class GlintAudioEndpoint {
 while ($true) {
     $line = [Console]::In.ReadLine()
     if ($null -eq $line -or $line -eq "EXIT") { break }
-    $m = [GlintAudioEndpoint]::IsMasterMuted()
-    [Console]::Out.WriteLine($m)
+    [Console]::Out.WriteLine([GlintCoreAudio]::QueryLine())
     [Console]::Out.Flush()
 }
 `;
 
+export function parseCoreAudioLine(line: string): SystemAudioEndpointStatus | null {
+  const parts = line.split('|');
+  if (parts.length !== 5) return null;
+  const decode = (b64: string) => {
+    try {
+      return Buffer.from(b64, 'base64').toString('utf8').trim();
+    } catch {
+      return '';
+    }
+  };
+  const muted = parts[0] === '1';
+  const consoleId = decode(parts[1]);
+  const consoleName = decode(parts[2]);
+  const commId = decode(parts[3]);
+  const commName = decode(parts[4]);
+  const splitDevice = Boolean(consoleId && commId && consoleId !== commId);
+  return {
+    muted,
+    consoleId,
+    consoleName,
+    commId,
+    commName,
+    splitDevice
+  };
+}
+
 /**
- * Lightweight Windows CoreAudio master-endpoint mute detector.
- * Keeps a single hidden helper process warm so queries return in <1ms without spawning shells repeatedly.
- * Safely degrades to `false` on non-Windows platforms or if CoreAudio is unavailable.
+ * Lightweight Windows CoreAudio endpoint monitor.
+ * Tracks master mute state, default console output device, and default communications output device
+ * (detects Bluetooth Stereo vs Hands-Free split and hot headphone plug/unplug events).
  */
 export class SystemAudioMuteWatcher {
   private proc: ChildProcessWithoutNullStreams | null = null;
   private ready = false;
   private initPromise: Promise<void> | null = null;
-  private pending: Array<(muted: boolean) => void> = [];
+  private pending: Array<(status: SystemAudioEndpointStatus) => void> = [];
   private buffer = '';
-  private lastKnownMuted = false;
+  private lastKnown: SystemAudioEndpointStatus = { ...DEFAULT_AUDIO_ENDPOINT_STATUS };
   private disposed = false;
 
-  async isMuted(): Promise<boolean> {
+  async getStatus(): Promise<SystemAudioEndpointStatus> {
     if (process.platform !== 'win32' || this.disposed) {
-      return false;
+      return { ...DEFAULT_AUDIO_ENDPOINT_STATUS };
     }
 
     try {
       await this.ensureStarted();
-      if (!this.proc || !this.ready) return this.lastKnownMuted;
+      if (!this.proc || !this.ready) return { ...this.lastKnown };
 
-      return await new Promise<boolean>((resolve) => {
+      return await new Promise<SystemAudioEndpointStatus>((resolve) => {
         const timer = setTimeout(() => {
           const idx = this.pending.indexOf(onResult);
           if (idx >= 0) this.pending.splice(idx, 1);
-          resolve(this.lastKnownMuted);
-        }, 1200);
+          resolve({ ...this.lastKnown });
+        }, 1400);
 
-        const onResult = (muted: boolean) => {
+        const onResult = (status: SystemAudioEndpointStatus) => {
           clearTimeout(timer);
-          this.lastKnownMuted = muted;
-          resolve(muted);
+          this.lastKnown = status;
+          resolve({ ...status });
         };
 
         this.pending.push(onResult);
@@ -103,12 +200,17 @@ export class SystemAudioMuteWatcher {
           const idx = this.pending.indexOf(onResult);
           if (idx >= 0) this.pending.splice(idx, 1);
           clearTimeout(timer);
-          resolve(this.lastKnownMuted);
+          resolve({ ...this.lastKnown });
         }
       });
     } catch {
-      return this.lastKnownMuted;
+      return { ...this.lastKnown };
     }
+  }
+
+  async isMuted(): Promise<boolean> {
+    const status = await this.getStatus();
+    return status.muted;
   }
 
   private ensureStarted(): Promise<void> {
@@ -116,7 +218,7 @@ export class SystemAudioMuteWatcher {
     if (this.initPromise) return this.initPromise;
 
     this.initPromise = new Promise<void>((resolve) => {
-      const encoded = Buffer.from(WIN_MUTE_HELPER_SCRIPT, 'utf16le').toString('base64');
+      const encoded = Buffer.from(WIN_AUDIO_HELPER_SCRIPT, 'utf16le').toString('base64');
       const child = spawn(
         'powershell.exe',
         ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', encoded],
@@ -126,7 +228,7 @@ export class SystemAudioMuteWatcher {
 
       const bootTimer = setTimeout(() => {
         resolve();
-      }, 4000);
+      }, 4500);
 
       child.stdout.on('data', (chunk: Buffer) => {
         this.buffer += chunk.toString('utf8');
@@ -138,9 +240,12 @@ export class SystemAudioMuteWatcher {
             this.ready = true;
             clearTimeout(bootTimer);
             resolve();
-          } else if (line === '0' || line === '1') {
-            const waiter = this.pending.shift();
-            if (waiter) waiter(line === '1');
+          } else {
+            const parsed = parseCoreAudioLine(line);
+            if (parsed) {
+              const waiter = this.pending.shift();
+              if (waiter) waiter(parsed);
+            }
           }
           idx = this.buffer.indexOf('\n');
         }
@@ -152,7 +257,7 @@ export class SystemAudioMuteWatcher {
         this.proc = null;
         this.initPromise = null;
         while (this.pending.length > 0) {
-          this.pending.shift()?.(this.lastKnownMuted);
+          this.pending.shift()?.({ ...this.lastKnown });
         }
         resolve();
       });

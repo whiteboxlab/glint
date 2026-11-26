@@ -54,9 +54,14 @@ export const SelftestView: React.FC = () => {
         push('sources', Boolean(primaryScreen), `count=${sources.length}`);
         if (!primaryScreen) throw new Error('No screen source available');
 
-        // 3. System mute check
-        const muted = await bridge.getSystemAudioMuted();
-        push('system-mute-query', true, `systemMasterMuted=${muted}`);
+        // 3. System audio endpoint & mute status check
+        const audioStatus = await bridge.getSystemAudioStatus();
+        const muted = audioStatus.muted;
+        push(
+          'system-mute-query',
+          true,
+          `muted=${muted} split=${audioStatus.splitDevice} console="${audioStatus.consoleName}"`
+        );
 
         // 4. Desktop loopback capture + live 440Hz WebAudio test tone RMS check
         const captured = await acquireDesktopStream({

@@ -10,6 +10,7 @@ import type {
   SaveRecordingPayload,
   SaveRecordingResult,
   SessionSyncState,
+  SystemAudioEndpointStatus,
   SystemCapabilities,
   WindowAction
 } from '../shared/types';
@@ -42,7 +43,7 @@ export interface GlintBridge {
   showRegionFrame: (rect: RegionRect, recording: boolean) => Promise<boolean>;
   hideRegionFrame: () => Promise<boolean>;
 
-  getSystemAudioMuted: () => Promise<boolean>;
+  getSystemAudioStatus: () => Promise<SystemAudioEndpointStatus>;
 
   beginRecording: (ext?: string) => Promise<{ sessionId: string; tempPath: string }>;
   appendChunk: (sessionId: string, chunk: Uint8Array) => Promise<number>;
@@ -107,7 +108,7 @@ const api: GlintBridge = {
     ipcRenderer.invoke(IPC.REGION_FRAME_SHOW, { rect, recording }),
   hideRegionFrame: () => ipcRenderer.invoke(IPC.REGION_FRAME_HIDE),
 
-  getSystemAudioMuted: () => ipcRenderer.invoke(IPC.AUDIO_SYSTEM_MUTE_STATUS),
+  getSystemAudioStatus: () => ipcRenderer.invoke(IPC.AUDIO_SYSTEM_MUTE_STATUS),
 
   beginRecording: (ext) => ipcRenderer.invoke(IPC.REC_BEGIN, ext),
   appendChunk: (sessionId, chunk) => ipcRenderer.invoke(IPC.REC_CHUNK, { sessionId, chunk }),

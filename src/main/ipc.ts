@@ -256,9 +256,9 @@ export function registerIpcHandlers(ctx: IpcContext): {
     return true;
   });
 
-  // System master audio mute check
+  // System master audio mute & endpoint status check
   ipcMain.handle(IPC.AUDIO_SYSTEM_MUTE_STATUS, async () => {
-    return ctx.audioMuteWatcher.isMuted();
+    return ctx.audioMuteWatcher.getStatus();
   });
 
   // Recording session lifecycle

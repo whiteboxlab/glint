@@ -12,11 +12,20 @@ import type {
   FrameRateOption,
   RecordingState,
   RegionRect,
-  ResolutionPreset
+  ResolutionPreset,
+  SystemAudioEndpointStatus
 } from '../../shared/types';
 import type { AudioDeviceOption } from '../engine/capture';
 import type { MeterLevels } from '../engine/audio-mixer';
 import { AudioMeter } from '../components/AudioMeter';
+
+export type AudioChannelCheckState = 'idle' | 'testing' | 'listening' | 'ok' | 'fail';
+
+export interface AudioCheckStatus {
+  running: boolean;
+  system: AudioChannelCheckState;
+  mic: AudioChannelCheckState;
+}
 import {
   IconAlert,
   IconAppWindow,
@@ -47,7 +56,8 @@ interface StudioViewProps {
   saveProgress: number;
   savePhase: string;
   meters: MeterLevels;
-  systemMasterMuted: boolean;
+  audioEndpoint: SystemAudioEndpointStatus;
+  audioCheck: AudioCheckStatus;
   micDevices: AudioDeviceOption[];
   onChangeMode: (mode: CaptureMode) => void;
   onOpenSourcePicker: (tab: 'screen' | 'window') => void;
@@ -55,6 +65,7 @@ interface StudioViewProps {
   onUpdateConfig: (patch: Partial<AppConfig>) => void;
   onToggleSystemAudio: () => void;
   onToggleMicAudio: () => void;
+  onRunAudioCheck: () => void;
   onPickSaveDir: () => void;
   onOpenSaveDir: () => void;
   onHideToFloatingBar: () => void;
@@ -79,7 +90,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
   saveProgress,
   savePhase,
   meters,
-  systemMasterMuted,
+  audioEndpoint,
+  audioCheck,
   micDevices,
   onChangeMode,
   onOpenSourcePicker,
@@ -87,6 +99,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
   onUpdateConfig,
   onToggleSystemAudio,
   onToggleMicAudio,
+  onRunAudioCheck,
   onPickSaveDir,
   onOpenSaveDir,
   onHideToFloatingBar,
@@ -121,11 +134,22 @@ export const StudioView: React.FC<StudioViewProps> = ({
         : '框选屏幕区域'
       : selectedSource?.name || '选择画面';
 
-  const formatDbText = (db: number, active: boolean) => {
-    if (!active) return '关闭';
-    if (db <= -53) return '静音';
-    return `${Math.round(db)} dB`;
+  const formatChannelReadout = (
+    db: number,
+    active: boolean,
+    check: AudioChannelCheckState
+  ): { text: string; cls: string } => {
+    if (!active) return { text: '关闭', cls: '' };
+    if (check === 'testing') return { text: '测试音中', cls: 'warn' };
+    if (check === 'listening') return { text: '请说句话', cls: 'warn' };
+    if (check === 'ok') return { text: '已收音', cls: 'ok' };
+    if (check === 'fail') return { text: '未收音', cls: 'fail' };
+    if (db <= -53) return { text: '静音', cls: '' };
+    return { text: `${Math.round(db)} dB`, cls: '' };
   };
+
+  const sysReadout = formatChannelReadout(meters.systemDb, config.systemAudio, audioCheck.system);
+  const micReadout = formatChannelReadout(meters.micDb, config.micAudio, audioCheck.mic);
 
   return (
     <div className="studio-layout">
@@ -191,10 +215,20 @@ export const StudioView: React.FC<StudioViewProps> = ({
           </button>
         </div>
 
-        {config.systemAudio && systemMasterMuted && (
+        {config.systemAudio && audioEndpoint.muted && (
           <div className="warn-banner" role="alert">
             <IconAlert size={16} />
-            <span>当前系统扬声器处于静音状态，请先取消系统静音后再录电脑声音</span>
+            <span>当前系统扬声器处于静音状态，请先取消静音后再录电脑声音</span>
+          </div>
+        )}
+
+        {config.systemAudio && !audioEndpoint.muted && audioEndpoint.splitDevice && (
+          <div className="warn-banner" role="alert">
+            <IconAlert size={16} />
+            <span>
+              检测到通话输出（{audioEndpoint.commName || '通信设备'}）与默认输出（
+              {audioEndpoint.consoleName || '默认设备'}）不一致，会议软件扬声器请保持一致以免漏录
+            </span>
           </div>
         )}
 
@@ -286,6 +320,18 @@ export const StudioView: React.FC<StudioViewProps> = ({
           <div className="deck-section">
             <div className="section-heading">
               <span>声音通道</span>
+              {!isBusy && (
+                <Tooltip label="播放提示音并监听说话，确认声音真的能录进去">
+                  <button
+                    type="button"
+                    className={`check-btn${audioCheck.running ? ' active' : ''}`}
+                    disabled={!config.systemAudio && !config.micAudio}
+                    onClick={onRunAudioCheck}
+                  >
+                    <span>{audioCheck.running ? '停止试音' : '试音检查'}</span>
+                  </button>
+                </Tooltip>
+              )}
             </div>
 
             <div className="audio-channel">
@@ -295,8 +341,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   <span>系统声音</span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span className="audio-db-label tabular-nums">
-                    {formatDbText(meters.systemDb, config.systemAudio)}
+                  <span className={`audio-db-label tabular-nums ${sysReadout.cls}`}>
+                    {sysReadout.text}
                   </span>
                   <button
                     type="button"
@@ -310,7 +356,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   </button>
                 </div>
               </div>
-              <AudioMeter db={meters.systemDb} peakDb={meters.systemPeakDb} active={config.systemAudio} />
+              <AudioMeter db={meters.systemDb} active={config.systemAudio} />
             </div>
 
             <div className="audio-channel">
@@ -320,8 +366,8 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   <span>麦克风</span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span className="audio-db-label tabular-nums">
-                    {formatDbText(meters.micDb, config.micAudio)}
+                  <span className={`audio-db-label tabular-nums ${micReadout.cls}`}>
+                    {micReadout.text}
                   </span>
                   <button
                     type="button"
@@ -335,7 +381,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   </button>
                 </div>
               </div>
-              <AudioMeter db={meters.micDb} peakDb={meters.micPeakDb} active={config.micAudio} />
+              <AudioMeter db={meters.micDb} active={config.micAudio} />
 
               {config.micAudio && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 2 }}>

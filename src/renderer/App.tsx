@@ -7,6 +7,7 @@ import type {
   RecordingMeta,
   RecordingState,
   RegionRect,
+  SystemAudioEndpointStatus,
   SystemCapabilities,
   WindowAction
 } from '../shared/types';
@@ -20,6 +21,7 @@ import {
 import { createVideoPipeline, type VideoPipelineHandle } from './engine/crop-pipeline';
 import { AudioMixerEngine, type MeterLevels } from './engine/audio-mixer';
 import { RecorderClient } from './engine/recorder-client';
+import { playGentleTestChime } from './engine/audio-check';
 import { TitleBar } from './components/TitleBar';
 import { SourcePicker } from './components/SourcePicker';
 import { CountdownOverlay } from './components/CountdownOverlay';
@@ -32,7 +34,7 @@ import {
   IconSettings,
   IconSun
 } from './components/Icons';
-import { StudioView } from './views/StudioView';
+import { StudioView, type AudioCheckStatus } from './views/StudioView';
 import { LibraryView } from './views/LibraryView';
 import { SettingsView } from './views/SettingsView';
 import { FloatingBar } from './views/FloatingBar';
@@ -109,6 +111,25 @@ const INITIAL_METERS: MeterLevels = {
   micNorm: 0
 };
 
+const INITIAL_ENDPOINT_STATUS: SystemAudioEndpointStatus = {
+  muted: false,
+  consoleId: '',
+  consoleName: '',
+  commId: '',
+  commName: '',
+  splitDevice: false
+};
+
+const INITIAL_AUDIO_CHECK: AudioCheckStatus = {
+  running: false,
+  system: 'idle',
+  mic: 'idle'
+};
+
+function sleepMs(ms: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
 function getRoute(): string {
   const hash = window.location.hash.replace(/^#\/?/, '');
   const qIdx = hash.indexOf('?');
@@ -170,7 +191,10 @@ const MainApp: React.FC = () => {
         }
       : INITIAL_METERS
   );
-  const [systemMasterMuted, setSystemMasterMuted] = useState(false);
+  const [audioEndpoint, setAudioEndpoint] = useState<SystemAudioEndpointStatus>(
+    INITIAL_ENDPOINT_STATUS
+  );
+  const [audioCheck, setAudioCheck] = useState<AudioCheckStatus>(INITIAL_AUDIO_CHECK);
 
   // Recording Lifecycle
   const [recordingState, setRecordingState] = useState<RecordingState>('idle');
@@ -200,6 +224,9 @@ const MainApp: React.FC = () => {
   const mixerRef = useRef<AudioMixerEngine>(new AudioMixerEngine());
   const recorderRef = useRef<RecorderClient>(new RecorderClient());
   const countdownTimerRef = useRef<number | null>(null);
+  const lastConsoleIdRef = useRef<string>('');
+  const audioCheckTokenRef = useRef<number>(0);
+  const audioCheckResetTimerRef = useRef<number | null>(null);
 
   // Latest state refs for remote hotkey & floating-bar actions
   const stateRef = useRef({
@@ -208,7 +235,7 @@ const MainApp: React.FC = () => {
     captureMode,
     selectedSource,
     regionRect,
-    systemMasterMuted
+    audioEndpoint
   });
   stateRef.current = {
     recordingState,
@@ -216,7 +243,7 @@ const MainApp: React.FC = () => {
     captureMode,
     selectedSource,
     regionRect,
-    systemMasterMuted
+    audioEndpoint
   };
 
   const pushToast = useCallback(
@@ -523,25 +550,64 @@ const MainApp: React.FC = () => {
     };
   }, [configReady, isBrowserDemo, config.micAudio, config.micDeviceId, config.micNoiseSuppression, pushToast]);
 
-  // Poll Windows master mute status gently when system audio is enabled
+  // Monitor Windows CoreAudio default/communications endpoints & auto-reconnect on headphone swap
   useEffect(() => {
-    if (!window.glint || !config.systemAudio) {
-      setSystemMasterMuted(false);
-      return;
-    }
+    if (!window.glint || !configReady) return;
     let active = true;
-    const poll = async () => {
+
+    const pollAudioEndpoint = async () => {
       if (!active) return;
-      const muted = await window.glint!.getSystemAudioMuted();
-      if (active) setSystemMasterMuted(muted);
+      try {
+        const status = await window.glint!.getSystemAudioStatus();
+        if (!active) return;
+        setAudioEndpoint(status);
+
+        const prevId = lastConsoleIdRef.current;
+        if (status.consoleId) {
+          lastConsoleIdRef.current = status.consoleId;
+        }
+
+        // Auto-adapt when user plugs/unplugs headphones or switches Windows playback device
+        if (prevId && status.consoleId && prevId !== status.consoleId) {
+          void listAudioInputDevices().then((devs) => {
+            if (active) setMicDevices(devs);
+          });
+          const st = stateRef.current;
+          if (st.recordingState === 'idle' && st.config.systemAudio && st.selectedSource) {
+            void connectDesktopPreview(
+              st.selectedSource,
+              true,
+              st.captureMode,
+              st.regionRect,
+              st.config.resolution,
+              st.config.fps
+            );
+            const label = status.consoleName ? `（${status.consoleName}）` : '';
+            pushToast(`音频输出已切换${label}，系统声音已自动适配`, 'info');
+          }
+        }
+      } catch {
+        // ignore transient query error
+      }
     };
-    void poll();
-    const timer = window.setInterval(poll, 4500);
+
+    void pollAudioEndpoint();
+    const timer = window.setInterval(() => void pollAudioEndpoint(), 2600);
+
+    const onDeviceChange = () => {
+      void listAudioInputDevices().then((devs) => {
+        if (active) setMicDevices(devs);
+      });
+      void pollAudioEndpoint();
+    };
+    navigator.mediaDevices?.addEventListener?.('devicechange', onDeviceChange);
+
     return () => {
       active = false;
       window.clearInterval(timer);
+      navigator.mediaDevices?.removeEventListener?.('devicechange', onDeviceChange);
     };
-  }, [config.systemAudio]);
+  }, [configReady, connectDesktopPreview, pushToast]);
 
   // Continuous 20Hz metering + timer + FloatingBar state sync
   useEffect(() => {
@@ -565,7 +631,7 @@ const MainApp: React.FC = () => {
         countdownLeft,
         systemAudio: st.config.systemAudio,
         micAudio: st.config.micAudio,
-        systemMasterMuted: st.systemMasterMuted,
+        systemMasterMuted: st.audioEndpoint.muted,
         systemLevel: lvl.systemNorm,
         micLevel: lvl.micNorm,
         saveProgress,
@@ -578,6 +644,8 @@ const MainApp: React.FC = () => {
   // Cleanup media resources on unmount
   useEffect(() => {
     return () => {
+      audioCheckTokenRef.current += 1;
+      if (audioCheckResetTimerRef.current) window.clearTimeout(audioCheckResetTimerRef.current);
       if (countdownTimerRef.current) window.clearInterval(countdownTimerRef.current);
       pipelineRef.current?.dispose();
       mixerRef.current.dispose();
@@ -585,6 +653,148 @@ const MainApp: React.FC = () => {
       stopMediaStream(micStreamRef.current);
     };
   }, []);
+
+  const cancelAudioCheck = useCallback(() => {
+    audioCheckTokenRef.current += 1;
+    if (audioCheckResetTimerRef.current) {
+      window.clearTimeout(audioCheckResetTimerRef.current);
+      audioCheckResetTimerRef.current = null;
+    }
+    setAudioCheck(INITIAL_AUDIO_CHECK);
+  }, []);
+
+  const runAudioCheck = useCallback(async () => {
+    if (audioCheck.running) {
+      cancelAudioCheck();
+      return;
+    }
+
+    const st = stateRef.current;
+    if (st.recordingState !== 'idle') return;
+    if (!st.config.systemAudio && !st.config.micAudio) {
+      pushToast('请先开启系统声音或麦克风再试音', 'info');
+      return;
+    }
+
+    if (audioCheckResetTimerRef.current) {
+      window.clearTimeout(audioCheckResetTimerRef.current);
+      audioCheckResetTimerRef.current = null;
+    }
+
+    const token = ++audioCheckTokenRef.current;
+
+    if (isBrowserDemo) {
+      setAudioCheck({
+        running: false,
+        system: st.config.systemAudio ? 'ok' : 'idle',
+        mic: st.config.micAudio ? 'ok' : 'idle'
+      });
+      return;
+    }
+
+    let sysState: AudioCheckStatus['system'] = 'idle';
+    let micState: AudioCheckStatus['mic'] = 'idle';
+
+    // 1. Test system loopback with gentle chime
+    if (st.config.systemAudio) {
+      sysState = 'testing';
+      setAudioCheck({ running: true, system: 'testing', mic: 'idle' });
+
+      let peakSysDb = AUDIO_METER_FLOOR_DB;
+      let stoppedSampling = false;
+      const sampleLoop = (async () => {
+        while (!stoppedSampling && audioCheckTokenRef.current === token) {
+          const lvl = mixerRef.current.sampleLevels();
+          if (lvl.systemDb > peakSysDb) peakSysDb = lvl.systemDb;
+          await sleepMs(45);
+        }
+      })();
+
+      try {
+        await playGentleTestChime();
+        await sleepMs(260);
+      } catch {
+        // ignore audio playback error
+      }
+      stoppedSampling = true;
+      await sampleLoop;
+
+      if (audioCheckTokenRef.current !== token) return;
+
+      if (peakSysDb > -44) {
+        sysState = 'ok';
+      } else {
+        sysState = 'fail';
+        const ep = stateRef.current.audioEndpoint;
+        if (ep.muted) {
+          pushToast('系统扬声器已静音，取消静音后再试音', 'error');
+        } else if (ep.splitDevice) {
+          pushToast(
+            `系统音未收到信号：当前通话输出（${ep.commName || '耳机通话'}）与默认输出不一致`,
+            'error'
+          );
+        } else {
+          pushToast('未收到系统声音，已尝试自动重连输出设备，请确认耳机为系统默认播放设备', 'error');
+          if (st.selectedSource) {
+            void connectDesktopPreview(
+              st.selectedSource,
+              true,
+              st.captureMode,
+              st.regionRect,
+              st.config.resolution,
+              st.config.fps
+            );
+          }
+        }
+      }
+      setAudioCheck({ running: Boolean(st.config.micAudio), system: sysState, mic: 'idle' });
+    }
+
+    // 2. Test microphone by listening briefly for voice input (auto-completes immediately when heard)
+    if (st.config.micAudio && audioCheckTokenRef.current === token) {
+      micState = 'listening';
+      setAudioCheck({ running: true, system: sysState, mic: 'listening' });
+
+      let heardMic = false;
+      const deadline = Date.now() + 3400;
+      while (Date.now() < deadline && audioCheckTokenRef.current === token) {
+        const lvl = mixerRef.current.sampleLevels();
+        if (lvl.micDb > -42) {
+          heardMic = true;
+          break;
+        }
+        await sleepMs(60);
+      }
+
+      if (audioCheckTokenRef.current !== token) return;
+      micState = heardMic ? 'ok' : 'fail';
+      if (!heardMic) {
+        pushToast('未检测到麦克风声音，请靠近麦克风说话或切换输入设备', 'error');
+      }
+    }
+
+    if (audioCheckTokenRef.current !== token) return;
+    setAudioCheck({ running: false, system: sysState, mic: micState });
+
+    const allCheckedOk =
+      (!st.config.systemAudio || sysState === 'ok') &&
+      (!st.config.micAudio || micState === 'ok');
+    if (allCheckedOk) {
+      const label =
+        st.config.systemAudio && st.config.micAudio
+          ? '系统声音与麦克风均已收音，可以放心开始录制'
+          : st.config.systemAudio
+            ? '系统声音已收音，可以放心开始录制'
+            : '麦克风已收音，可以放心开始录制';
+      pushToast(label, 'success');
+    }
+
+    audioCheckResetTimerRef.current = window.setTimeout(() => {
+      if (audioCheckTokenRef.current === token) {
+        setAudioCheck(INITIAL_AUDIO_CHECK);
+      }
+    }, 5000);
+  }, [audioCheck.running, cancelAudioCheck, connectDesktopPreview, isBrowserDemo, pushToast]);
 
   const updateConfig = useCallback(async (patch: Partial<AppConfig>) => {
     setConfig((prev) => ({
@@ -680,6 +890,7 @@ const MainApp: React.FC = () => {
   const startRecording = useCallback(() => {
     const st = stateRef.current;
     if (st.recordingState !== 'idle') return;
+    cancelAudioCheck();
 
     if (st.captureMode === 'region' && !st.regionRect) {
       pushToast('请先框选需要录制的屏幕区域', 'info');
@@ -707,7 +918,7 @@ const MainApp: React.FC = () => {
     } else {
       void beginCaptureNow();
     }
-  }, [beginCaptureNow, pushToast]);
+  }, [beginCaptureNow, cancelAudioCheck, pushToast]);
 
   const cancelCountdown = useCallback(() => {
     if (countdownTimerRef.current) {
@@ -992,7 +1203,8 @@ const MainApp: React.FC = () => {
               saveProgress={saveProgress}
               savePhase={savePhase}
               meters={meters}
-              systemMasterMuted={systemMasterMuted}
+              audioEndpoint={audioEndpoint}
+              audioCheck={audioCheck}
               micDevices={micDevices}
               onChangeMode={(m) => changeCaptureMode(m)}
               onOpenSourcePicker={(tab) => {
@@ -1004,6 +1216,7 @@ const MainApp: React.FC = () => {
               onUpdateConfig={(patch) => void updateConfig(patch)}
               onToggleSystemAudio={toggleSystemAudio}
               onToggleMicAudio={toggleMicAudio}
+              onRunAudioCheck={() => void runAudioCheck()}
               onPickSaveDir={async () => {
                 const picked = await window.glint?.pickSaveDir();
                 if (picked) {

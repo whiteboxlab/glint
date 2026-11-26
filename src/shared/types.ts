@@ -136,6 +136,15 @@ export interface HotkeyRegisterResult {
   }>;
 }
 
+export interface SystemAudioEndpointStatus {
+  muted: boolean;
+  consoleId: string;
+  consoleName: string;
+  commId: string;
+  commName: string;
+  splitDevice: boolean;
+}
+
 export interface SystemCapabilities {
   ffmpegPath: string | null;
   ffmpegSource: 'bundled' | 'system' | 'none';
