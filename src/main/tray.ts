@@ -76,7 +76,7 @@ export class TrayManager {
       }
     }
     // Clean fallback 16x16 PNG data URL if icon not generated yet
-    const fallbackSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><rect x="2" y="2" width="28" height="28" rx="8" fill="#18181B"/><circle cx="16" cy="16" r="6" fill="#E11D48"/></svg>`;
+    const fallbackSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 256 256"><rect x="16" y="16" width="224" height="224" rx="60" fill="#E11D48"/><path d="M186.5 134 A59 59 0 1 1 122 69.5" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" fill="none"/><circle cx="128" cy="128" r="22" fill="#FFFFFF"/><path d="M174 52 C175.8 70.5 185.5 80.2 204 82 C185.5 83.8 175.8 93.5 174 112 C172.2 93.5 162.5 83.8 144 82 C162.5 80.2 172.2 70.5 174 52 Z" fill="#FFFFFF"/></svg>`;
     return nativeImage.createFromDataURL(
       `data:image/svg+xml;base64,${Buffer.from(fallbackSvg).toString('base64')}`
     );

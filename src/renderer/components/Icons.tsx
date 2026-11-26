@@ -18,18 +18,21 @@ const baseProps = (size: number, className?: string) => ({
   'aria-hidden': true as const
 });
 
-/** Original Glint brand emblem: viewfinder aperture with micro-glint record core */
+/** Original Glint brand emblem: crimson tile + open optical aperture ring + 4-point glint spark */
 export const GlintLogo: React.FC<IconProps> = ({ size = 20, className }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
-    <rect x="2" y="2" width="20" height="20" rx="6" fill="#18181B" />
+  <svg width={size} height={size} viewBox="0 0 256 256" fill="none" className={className} aria-hidden="true">
+    <rect x="16" y="16" width="224" height="224" rx="60" fill="#E11D48" />
     <path
-      d="M7 9.5V8a1 1 0 0 1 1-1h1.5M14.5 7H16a1 1 0 0 1 1 1v1.5M17 14.5V16a1 1 0 0 1-1 1h-1.5M9.5 17H8a1 1 0 0 1-1-1v-1.5"
+      d="M186.5 134 A59 59 0 1 1 122 69.5"
       stroke="#FFFFFF"
-      strokeWidth="1.65"
+      strokeWidth="22"
       strokeLinecap="round"
     />
-    <circle cx="12" cy="12" r="3.2" fill="#E11D48" />
-    <circle cx="10.9" cy="10.9" r="0.9" fill="#FFFFFF" fillOpacity="0.85" />
+    <circle cx="128" cy="128" r="20" fill="#FFFFFF" />
+    <path
+      d="M174 52 C175.8 70.5 185.5 80.2 204 82 C185.5 83.8 175.8 93.5 174 112 C172.2 93.5 162.5 83.8 144 82 C162.5 80.2 172.2 70.5 174 52 Z"
+      fill="#FFFFFF"
+    />
   </svg>
 );
 
