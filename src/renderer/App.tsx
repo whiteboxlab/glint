@@ -114,6 +114,8 @@ const INITIAL_METERS: MeterLevels = {
 
 const INITIAL_ENDPOINT_STATUS: SystemAudioEndpointStatus = {
   muted: false,
+  volumePercent: 100,
+  effectivelySilent: false,
   consoleId: '',
   consoleName: '',
   commId: '',
@@ -644,7 +646,7 @@ const MainApp: React.FC = () => {
         countdownLeft,
         systemAudio: st.config.systemAudio,
         micAudio: st.config.micAudio,
-        systemMasterMuted: st.audioEndpoint.muted,
+        systemMasterMuted: st.audioEndpoint.effectivelySilent,
         systemLevel: lvl.systemNorm,
         micLevel: lvl.micNorm,
         saveProgress,
@@ -708,59 +710,79 @@ const MainApp: React.FC = () => {
     let sysState: AudioCheckStatus['system'] = 'idle';
     let micState: AudioCheckStatus['mic'] = 'idle';
 
-    // 1. Test system loopback with gentle chime
-    if (st.config.systemAudio) {
-      sysState = 'testing';
-      setAudioCheck({ running: true, system: 'testing', mic: 'idle' });
-
-      let peakSysDb = AUDIO_METER_FLOOR_DB;
-      let stoppedSampling = false;
-      const sampleLoop = (async () => {
-        while (!stoppedSampling && audioCheckTokenRef.current === token) {
-          const lvl = mixerRef.current.sampleLevels();
-          if (lvl.systemDb > peakSysDb) peakSysDb = lvl.systemDb;
-          await sleepMs(45);
-        }
-      })();
-
+    // Always pull live OS audio status first so we never rely on stale cached mute state
+    let liveEndpoint = stateRef.current.audioEndpoint;
+    if (window.glint && st.config.systemAudio) {
       try {
-        await playGentleTestChime();
-        await sleepMs(260);
+        liveEndpoint = await window.glint.getSystemAudioStatus();
+        if (audioCheckTokenRef.current !== token) return;
+        setAudioEndpoint(liveEndpoint);
       } catch {
-        // ignore audio playback error
+        // fall back to last known status
       }
-      stoppedSampling = true;
-      await sampleLoop;
+    }
 
-      if (audioCheckTokenRef.current !== token) return;
-
-      if (peakSysDb > -44) {
-        sysState = 'ok';
-      } else {
+    // 1. Test system loopback with gentle chime (skip immediately if OS is muted or at 0% volume)
+    if (st.config.systemAudio) {
+      if (liveEndpoint.effectivelySilent) {
         sysState = 'fail';
-        const ep = stateRef.current.audioEndpoint;
-        if (ep.muted) {
-          pushToast('系统扬声器已静音，取消静音后再试音', 'error');
-        } else if (ep.splitDevice) {
-          pushToast(
-            `系统音未收到信号：当前通话输出（${ep.commName || '耳机通话'}）与默认输出不一致`,
-            'error'
-          );
+        pushToast(
+          liveEndpoint.muted
+            ? '电脑当前已静音，请先取消系统静音后再测试系统声音'
+            : '电脑系统音量为 0%，请先调高音量后再测试系统声音',
+          'error'
+        );
+        setAudioCheck({ running: Boolean(st.config.micAudio), system: sysState, mic: 'idle' });
+      } else {
+        sysState = 'testing';
+        setAudioCheck({ running: true, system: 'testing', mic: 'idle' });
+
+        let peakSysDb = AUDIO_METER_FLOOR_DB;
+        let stoppedSampling = false;
+        const sampleLoop = (async () => {
+          while (!stoppedSampling && audioCheckTokenRef.current === token) {
+            const lvl = mixerRef.current.sampleLevels();
+            if (lvl.systemDb > peakSysDb) peakSysDb = lvl.systemDb;
+            await sleepMs(45);
+          }
+        })();
+
+        try {
+          await playGentleTestChime();
+          await sleepMs(260);
+        } catch {
+          // ignore audio playback error
+        }
+        stoppedSampling = true;
+        await sampleLoop;
+
+        if (audioCheckTokenRef.current !== token) return;
+
+        if (peakSysDb > -44) {
+          sysState = 'ok';
         } else {
-          pushToast('未收到系统声音，已尝试自动重连输出设备，请确认耳机为系统默认播放设备', 'error');
-          if (st.selectedSource) {
-            void connectDesktopPreview(
-              st.selectedSource,
-              true,
-              st.captureMode,
-              st.regionRect,
-              st.config.resolution,
-              st.config.fps
+          sysState = 'fail';
+          if (liveEndpoint.splitDevice) {
+            pushToast(
+              `系统音未收到信号：当前通话输出（${liveEndpoint.commName || '耳机通话'}）与默认输出不一致`,
+              'error'
             );
+          } else {
+            pushToast('未收到系统声音，已尝试自动重连输出设备，请确认耳机为系统默认播放设备', 'error');
+            if (st.selectedSource) {
+              void connectDesktopPreview(
+                st.selectedSource,
+                true,
+                st.captureMode,
+                st.regionRect,
+                st.config.resolution,
+                st.config.fps
+              );
+            }
           }
         }
+        setAudioCheck({ running: Boolean(st.config.micAudio), system: sysState, mic: 'idle' });
       }
-      setAudioCheck({ running: Boolean(st.config.micAudio), system: sysState, mic: 'idle' });
     }
 
     // 2. Test microphone by listening briefly for voice input (auto-completes immediately when heard)
@@ -909,6 +931,16 @@ const MainApp: React.FC = () => {
       pushToast('请先框选需要录制的屏幕区域', 'info');
       void window.glint?.startRegionSelect();
       return;
+    }
+
+    // Non-blocking heads-up if recording starts while OS speaker is muted or 0%
+    if (st.config.systemAudio && st.audioEndpoint.effectivelySilent) {
+      pushToast(
+        st.audioEndpoint.muted
+          ? '提示：电脑当前已静音，恢复音量后可正常收录系统声音'
+          : '提示：电脑音量为 0%，调高音量后可正常收录系统声音',
+        'info'
+      );
     }
 
     if (st.config.countdown > 0 && window.glint) {

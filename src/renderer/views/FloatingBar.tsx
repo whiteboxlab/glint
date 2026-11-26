@@ -161,8 +161,16 @@ export const FloatingBar: React.FC = () => {
 
         <button
           type="button"
-          className={`pill-btn${sync.systemAudio ? '' : ' muted'}`}
-          aria-label={sync.systemAudio ? '静音系统声音' : '开启系统声音'}
+          className={`pill-btn${sync.systemAudio ? '' : ' muted'}${
+            sync.systemAudio && sync.systemMasterMuted ? ' warn' : ''
+          }`}
+          aria-label={
+            sync.systemAudio && sync.systemMasterMuted
+              ? '系统扬声器已静音，无法收录电脑声音'
+              : sync.systemAudio
+                ? '静音系统声音'
+                : '开启系统声音'
+          }
           onClick={() => dispatch('toggle-sys-audio')}
         >
           <IconSpeaker size={15} muted={!sync.systemAudio} />

@@ -141,19 +141,28 @@ export const StudioView: React.FC<StudioViewProps> = ({
   const formatChannelReadout = (
     db: number,
     active: boolean,
-    check: AudioChannelCheckState
+    check: AudioChannelCheckState,
+    isSystemChannel: boolean
   ): { text: string; cls: string } => {
     if (!active) return { text: '关闭', cls: '' };
     if (check === 'testing') return { text: '测试音中', cls: 'warn' };
     if (check === 'listening') return { text: '请说句话', cls: 'warn' };
     if (check === 'ok') return { text: '已收音', cls: 'ok' };
-    if (check === 'fail') return { text: '未收音', cls: 'fail' };
-    if (db <= -53) return { text: '静音', cls: '' };
+    if (check === 'fail') {
+      if (isSystemChannel && audioEndpoint.effectivelySilent) {
+        return { text: audioEndpoint.muted ? '系统静音' : '音量 0%', cls: 'fail' };
+      }
+      return { text: '未收音', cls: 'fail' };
+    }
+    if (isSystemChannel && audioEndpoint.effectivelySilent) {
+      return { text: audioEndpoint.muted ? '系统静音' : '音量 0%', cls: 'warn' };
+    }
+    if (db <= -53) return { text: '无声', cls: '' };
     return { text: `${Math.round(db)} dB`, cls: '' };
   };
 
-  const sysReadout = formatChannelReadout(meters.systemDb, config.systemAudio, audioCheck.system);
-  const micReadout = formatChannelReadout(meters.micDb, config.micAudio, audioCheck.mic);
+  const sysReadout = formatChannelReadout(meters.systemDb, config.systemAudio, audioCheck.system, true);
+  const micReadout = formatChannelReadout(meters.micDb, config.micAudio, audioCheck.mic, false);
 
   return (
     <div className="studio-layout">
@@ -219,14 +228,18 @@ export const StudioView: React.FC<StudioViewProps> = ({
           </button>
         </div>
 
-        {config.systemAudio && audioEndpoint.muted && (
+        {config.systemAudio && audioEndpoint.effectivelySilent && (
           <div className="warn-banner" role="alert">
             <IconAlert size={16} />
-            <span>当前系统扬声器处于静音状态，请先取消静音后再录电脑声音</span>
+            <span>
+              {audioEndpoint.muted
+                ? '当前系统扬声器已静音，电脑声音无法录进视频（恢复音量后即自动收录）'
+                : '当前系统音量为 0%，电脑声音无法录进视频（调高系统音量后即自动收录）'}
+            </span>
           </div>
         )}
 
-        {config.systemAudio && !audioEndpoint.muted && audioEndpoint.splitDevice && (
+        {config.systemAudio && !audioEndpoint.effectivelySilent && audioEndpoint.splitDevice && (
           <div className="warn-banner" role="alert">
             <IconAlert size={16} />
             <span>

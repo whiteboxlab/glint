@@ -140,6 +140,8 @@ export interface HotkeyRegisterResult {
 
 export interface SystemAudioEndpointStatus {
   muted: boolean;
+  volumePercent: number;
+  effectivelySilent: boolean;
   consoleId: string;
   consoleName: string;
   commId: string;

@@ -3,6 +3,8 @@ import type { SystemAudioEndpointStatus } from '../shared/types';
 
 export const DEFAULT_AUDIO_ENDPOINT_STATUS: SystemAudioEndpointStatus = {
   muted: false,
+  volumePercent: 100,
+  effectivelySilent: false,
   consoleId: '',
   consoleName: '',
   commId: '',
@@ -107,6 +109,7 @@ public class GlintCoreAudio {
 
     public static string QueryLine() {
         int mutedFlag = 0;
+        int volPct = 100;
         string consoleId = "";
         string consoleName = "";
         string commId = "";
@@ -120,9 +123,14 @@ public class GlintCoreAudio {
                 Guid iid = typeof(IAudioEndpointVolume).GUID;
                 object obj;
                 if (consoleDev.Activate(ref iid, 23, IntPtr.Zero, out obj) == 0 && obj != null) {
+                    var ep = (IAudioEndpointVolume)obj;
                     bool muted;
-                    if (((IAudioEndpointVolume)obj).GetMute(out muted) == 0 && muted) {
+                    if (ep.GetMute(out muted) == 0 && muted) {
                         mutedFlag = 1;
+                    }
+                    float scalar;
+                    if (ep.GetMasterVolumeLevelScalar(out scalar) == 0) {
+                        volPct = Math.Max(0, Math.Min(100, (int)Math.Round(scalar * 100f)));
                     }
                 }
             }
@@ -135,7 +143,7 @@ public class GlintCoreAudio {
             // graceful fallback
         }
         Func<string, string> b64 = (s) => Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(s ?? ""));
-        return mutedFlag + "|" + b64(consoleId) + "|" + b64(consoleName) + "|" + b64(commId) + "|" + b64(commName);
+        return mutedFlag + "|" + volPct + "|" + b64(consoleId) + "|" + b64(consoleName) + "|" + b64(commId) + "|" + b64(commName);
     }
 }
 "@
@@ -151,7 +159,7 @@ while ($true) {
 
 export function parseCoreAudioLine(line: string): SystemAudioEndpointStatus | null {
   const parts = line.split('|');
-  if (parts.length !== 5) return null;
+  if (parts.length !== 6) return null;
   const decode = (b64: string) => {
     try {
       return Buffer.from(b64, 'base64').toString('utf8').trim();
@@ -160,13 +168,17 @@ export function parseCoreAudioLine(line: string): SystemAudioEndpointStatus | nu
     }
   };
   const muted = parts[0] === '1';
-  const consoleId = decode(parts[1]);
-  const consoleName = decode(parts[2]);
-  const commId = decode(parts[3]);
-  const commName = decode(parts[4]);
+  const rawVol = Number(parts[1]);
+  const volumePercent = Number.isFinite(rawVol) ? Math.max(0, Math.min(100, Math.round(rawVol))) : 100;
+  const consoleId = decode(parts[2]);
+  const consoleName = decode(parts[3]);
+  const commId = decode(parts[4]);
+  const commName = decode(parts[5]);
   const splitDevice = Boolean(consoleId && commId && consoleId !== commId);
   return {
     muted,
+    volumePercent,
+    effectivelySilent: muted || volumePercent === 0,
     consoleId,
     consoleName,
     commId,
