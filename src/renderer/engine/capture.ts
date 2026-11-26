@@ -37,12 +37,13 @@ export function stopMediaStream(stream: MediaStream | null | undefined): void {
  */
 async function resolveLiveSourceId(preferredId: string): Promise<string> {
   if (!window.glint) return preferredId;
-  const sources = await window.glint.listSources();
+  const filter = preferredId.startsWith('window:') ? 'window' : 'screen';
+  const sources = await window.glint.listSources(filter);
   if (sources.some((s) => s.id === preferredId)) {
     return preferredId;
   }
-  const firstScreen = sources.find((s) => s.kind === 'screen');
-  return firstScreen?.id ?? sources[0]?.id ?? preferredId;
+  const screens = filter === 'screen' ? sources : await window.glint.listSources('screen');
+  return screens[0]?.id ?? sources[0]?.id ?? preferredId;
 }
 
 /**

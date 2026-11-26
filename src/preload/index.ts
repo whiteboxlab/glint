@@ -32,10 +32,11 @@ export interface GlintBridge {
   pickSaveDir: () => Promise<string | null>;
   resetHotkeys: () => Promise<AppConfig>;
 
-  listSources: () => Promise<CaptureSource[]>;
+  listSources: (filter?: 'all' | 'screen' | 'window') => Promise<CaptureSource[]>;
   listDisplays: () => Promise<DisplayInfo[]>;
   prepareDisplaySelect: (sourceId: string, withSystemAudio: boolean) => Promise<boolean>;
   startRegionSelect: (payload?: { displayId?: string; initialRect?: RegionRect | null }) => Promise<boolean>;
+  onRegionInit: (listener: (payload: { displayId: string; bx: number; by: number; bw: number; bh: number; sf: number; initial: { x: number; y: number; w: number; h: number } | null }) => void) => () => void;
   confirmRegion: (rect: RegionRect) => Promise<boolean>;
   cancelRegion: () => Promise<boolean>;
   showRegionFrame: (rect: RegionRect, recording: boolean) => Promise<boolean>;
@@ -89,11 +90,17 @@ const api: GlintBridge = {
   pickSaveDir: () => ipcRenderer.invoke(IPC.CONFIG_PICK_DIR),
   resetHotkeys: () => ipcRenderer.invoke(IPC.CONFIG_RESET_HOTKEYS),
 
-  listSources: () => ipcRenderer.invoke(IPC.SOURCES_LIST),
+  listSources: (filter) => ipcRenderer.invoke(IPC.SOURCES_LIST, filter),
   listDisplays: () => ipcRenderer.invoke(IPC.DISPLAYS_LIST),
   prepareDisplaySelect: (sourceId, withSystemAudio) =>
     ipcRenderer.invoke(IPC.DISPLAY_PREPARE_SELECT, { sourceId, withSystemAudio }),
   startRegionSelect: (payload) => ipcRenderer.invoke(IPC.REGION_START_SELECT, payload),
+  onRegionInit: (listener) => {
+    const handler = (_e: Electron.IpcRendererEvent, payload: { displayId: string; bx: number; by: number; bw: number; bh: number; sf: number; initial: { x: number; y: number; w: number; h: number } | null }) =>
+      listener(payload);
+    ipcRenderer.on(IPC.REGION_INIT_EVENT, handler);
+    return () => ipcRenderer.removeListener(IPC.REGION_INIT_EVENT, handler);
+  },
   confirmRegion: (rect) => ipcRenderer.invoke(IPC.REGION_CONFIRM, rect),
   cancelRegion: () => ipcRenderer.invoke(IPC.REGION_CANCEL),
   showRegionFrame: (rect, recording) =>

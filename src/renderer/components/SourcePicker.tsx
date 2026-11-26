@@ -8,7 +8,7 @@ interface SourcePickerProps {
   sources: CaptureSource[];
   selectedId: string | null;
   loading: boolean;
-  onRefresh: () => void;
+  onRefresh: (kind?: 'screen' | 'window') => void;
   onSelect: (source: CaptureSource) => void;
   onClose: () => void;
 }
@@ -69,7 +69,10 @@ export const SourcePicker: React.FC<SourcePickerProps> = ({
               <button
                 type="button"
                 className={`segmented-btn${tab === 'screen' ? ' active' : ''}`}
-                onClick={() => setTab('screen')}
+                onClick={() => {
+                  setTab('screen');
+                  onRefresh('screen');
+                }}
               >
                 <IconMonitor size={14} />
                 <span>整个屏幕</span>
@@ -77,7 +80,10 @@ export const SourcePicker: React.FC<SourcePickerProps> = ({
               <button
                 type="button"
                 className={`segmented-btn${tab === 'window' ? ' active' : ''}`}
-                onClick={() => setTab('window')}
+                onClick={() => {
+                  setTab('window');
+                  onRefresh('window');
+                }}
               >
                 <IconAppWindow size={14} />
                 <span>应用窗口</span>
@@ -89,7 +95,7 @@ export const SourcePicker: React.FC<SourcePickerProps> = ({
             <button
               type="button"
               className="soft-btn"
-              onClick={onRefresh}
+              onClick={() => onRefresh(tab)}
               disabled={loading}
             >
               <IconRefresh size={14} />

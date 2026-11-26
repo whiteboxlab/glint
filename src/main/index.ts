@@ -170,6 +170,14 @@ app.whenReady().then(() => {
   const mainWin = windows.createMainWindow(cfg.theme);
 
   if (!isSelftest) {
+    // Background pre-warm region selector & floating bar shortly after main window appears
+    mainWin.once('ready-to-show', () => {
+      setTimeout(() => {
+        windows?.prewarmRegionSelector();
+        windows?.ensureFloatingBar();
+      }, 450);
+    });
+
     applyHotkeys();
     tray.init(iconPath, {
       showMain: () => windows?.showMainWindow(),

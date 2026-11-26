@@ -196,6 +196,7 @@ const MainApp: React.FC = () => {
   const rawDesktopStreamRef = useRef<MediaStream | null>(null);
   const micStreamRef = useRef<MediaStream | null>(null);
   const pipelineRef = useRef<VideoPipelineHandle | null>(null);
+  const pipelineKeyRef = useRef<string>('');
   const mixerRef = useRef<AudioMixerEngine>(new AudioMixerEngine());
   const recorderRef = useRef<RecorderClient>(new RecorderClient());
   const countdownTimerRef = useRef<number | null>(null);
@@ -263,20 +264,27 @@ const MainApp: React.FC = () => {
     }
   }, [pushToast]);
 
-  const refreshSources = useCallback(async (): Promise<CaptureSource[]> => {
-    if (!window.glint) return DEMO_SOURCES;
-    setSourcesLoading(true);
-    try {
-      const list = await window.glint.listSources();
-      setSources(list);
-      return list;
-    } catch {
-      pushToast('获取可用屏幕和窗口失败', 'error');
-      return [];
-    } finally {
-      setSourcesLoading(false);
-    }
-  }, [pushToast]);
+  const refreshSources = useCallback(
+    async (filter: 'all' | 'screen' | 'window' = 'all'): Promise<CaptureSource[]> => {
+      if (!window.glint) return DEMO_SOURCES;
+      setSourcesLoading(true);
+      try {
+        const fetched = await window.glint.listSources(filter);
+        setSources((prev) => {
+          if (filter === 'all') return fetched;
+          const kept = prev.filter((s) => s.kind !== filter);
+          return filter === 'screen' ? [...fetched, ...kept] : [...kept, ...fetched];
+        });
+        return fetched;
+      } catch {
+        pushToast('获取可用屏幕和窗口失败', 'error');
+        return [];
+      } finally {
+        setSourcesLoading(false);
+      }
+    },
+    [pushToast]
+  );
 
   useEffect(() => {
     if (!window.glint) return;
@@ -284,26 +292,30 @@ const MainApp: React.FC = () => {
 
     void (async () => {
       try {
-        const [cfg, caps, maxState, initialSources, devices] = await Promise.all([
+        const [cfg, caps, maxState, screenSources, devices] = await Promise.all([
           window.glint!.getConfig(),
           window.glint!.getCapabilities(),
           window.glint!.windowIsMaximized(),
-          window.glint!.listSources(),
+          window.glint!.listSources('screen'),
           listAudioInputDevices()
         ]);
         if (!mounted) return;
         setConfig(cfg);
         setCapabilities(caps);
         setIsMaximized(maxState);
-        setSources(initialSources);
+        setSources(screenSources);
         setMicDevices(devices);
 
         const defaultScreen =
-          initialSources.find((s) => s.kind === 'screen') || initialSources[0] || null;
+          screenSources.find((s) => s.kind === 'screen') || screenSources[0] || null;
         setSelectedSource(defaultScreen);
         setConfigReady(true);
 
+        // Pre-warm window thumbnails & library quietly after first screen frame is up
         void refreshLibrary();
+        window.setTimeout(() => {
+          if (mounted) void refreshSources('window');
+        }, 650);
       } catch (err) {
         if (mounted) {
           setConfigReady(true);
@@ -315,21 +327,22 @@ const MainApp: React.FC = () => {
     return () => {
       mounted = false;
     };
-  }, [pushToast, refreshLibrary]);
+  }, [pushToast, refreshLibrary, refreshSources]);
 
-  // Rebuild cropped/scaled video pipeline from current raw desktop stream
+  // Rebuild cropped/scaled video pipeline only when effective transform parameters actually change
   const rebuildVideoPipeline = useCallback(
     (
       rawStream: MediaStream | null,
       mode: CaptureMode,
       region: RegionRect | null,
       resolution: AppConfig['resolution'],
-      fps: number
+      fps: number,
+      force = false
     ) => {
-      pipelineRef.current?.dispose();
-      pipelineRef.current = null;
-
       if (!rawStream) {
+        pipelineRef.current?.dispose();
+        pipelineRef.current = null;
+        pipelineKeyRef.current = '';
         setPreviewStream(null);
         setPreviewSize({ w: 0, h: 0 });
         return;
@@ -337,11 +350,27 @@ const MainApp: React.FC = () => {
 
       const vTrack = rawStream.getVideoTracks()[0];
       if (!vTrack || vTrack.readyState !== 'live') {
+        pipelineRef.current?.dispose();
+        pipelineRef.current = null;
+        pipelineKeyRef.current = '';
         setPreviewStream(null);
         return;
       }
 
       const activeRegion = mode === 'region' ? region : null;
+      const regionKey = activeRegion
+        ? `${activeRegion.displayId}:${activeRegion.x},${activeRegion.y},${activeRegion.width}x${activeRegion.height}`
+        : 'full';
+      const nextKey = `${vTrack.id}|${regionKey}|${resolution}|${fps}`;
+
+      if (!force && pipelineKeyRef.current === nextKey && pipelineRef.current) {
+        return;
+      }
+
+      pipelineRef.current?.dispose();
+      pipelineRef.current = null;
+      pipelineKeyRef.current = nextKey;
+
       const pipe = createVideoPipeline({
         sourceTrack: vTrack,
         region: activeRegion,
@@ -395,7 +424,7 @@ const MainApp: React.FC = () => {
           };
         }
 
-        rebuildVideoPipeline(res.stream, mode, region, resolution, fps);
+        rebuildVideoPipeline(res.stream, mode, region, resolution, fps, true);
       } catch (err) {
         setPreviewStream(null);
         setPreviewError(err instanceof Error ? err.message : '无法捕获所选画面');
@@ -754,30 +783,40 @@ const MainApp: React.FC = () => {
   }, [pushToast]);
 
   const changeCaptureMode = useCallback(
-    async (mode: CaptureMode) => {
+    (mode: CaptureMode) => {
       if (stateRef.current.recordingState !== 'idle') return;
-      setCaptureMode(mode);
+
       if (mode === 'window') {
-        const list = await refreshSources();
-        const existingWin = list.find((s) => s.kind === 'window');
-        if (!selectedSource || selectedSource.kind !== 'window') {
-          if (existingWin) {
-            setSourcePickerTab('window');
-            setSourcePickerOpen(true);
-          } else {
-            pushToast('当前没有可捕获的应用窗口', 'info');
-          }
+        if (selectedSource?.kind === 'window') {
+          setCaptureMode('window');
+        } else {
+          // Open picker immediately (0ms lag, zero preview flicker); refresh thumbnails in background
+          setSourcePickerTab('window');
+          setSourcePickerOpen(true);
+          void refreshSources('window');
         }
-      } else if (mode === 'screen') {
-        const list = sources.length > 0 ? sources : await refreshSources();
-        const firstScreen = list.find((s) => s.kind === 'screen');
+        return;
+      }
+
+      if (mode === 'screen') {
+        setCaptureMode('screen');
+        const firstScreen = sources.find((s) => s.kind === 'screen');
         if (firstScreen && selectedSource?.kind !== 'screen') {
           setSelectedSource(firstScreen);
+        } else if (!firstScreen) {
+          void refreshSources('screen').then((list) => {
+            if (list[0]) setSelectedSource(list[0]);
+          });
         }
-      } else if (mode === 'region') {
+        return;
+      }
+
+      if (mode === 'region') {
         if (!regionRect) {
+          // Launch pre-warmed region overlay directly without perturbing current preview
           void startRegionSelect();
         } else {
+          setCaptureMode('region');
           const matchedScreen = sources.find(
             (s) => s.kind === 'screen' && s.displayId === regionRect.displayId
           );
@@ -787,7 +826,7 @@ const MainApp: React.FC = () => {
         }
       }
     },
-    [refreshSources, selectedSource, sources, regionRect, startRegionSelect, pushToast]
+    [refreshSources, selectedSource, sources, regionRect, startRegionSelect]
   );
 
   // Subscribe to IPC events from main process / floating bar / hotkeys / region overlay
@@ -807,15 +846,17 @@ const MainApp: React.FC = () => {
     });
 
     const unsubRegion = window.glint.onRegionSelected(async (rect) => {
-      if (!rect) {
-        if (!stateRef.current.regionRect && stateRef.current.captureMode === 'region') {
-          setCaptureMode('screen');
-        }
-        return;
-      }
+      if (!rect) return;
       setRegionRect(rect);
       setCaptureMode('region');
-      const list = await refreshSources();
+
+      // Reuse already-selected screen source seamlessly if it matches target display
+      const cur = stateRef.current.selectedSource;
+      if (cur && cur.kind === 'screen' && cur.displayId === rect.displayId) {
+        return;
+      }
+
+      const list = await refreshSources('screen');
       const targetScreen =
         list.find((s) => s.kind === 'screen' && s.displayId === rect.displayId) ||
         list.find((s) => s.kind === 'screen');
@@ -953,11 +994,11 @@ const MainApp: React.FC = () => {
               meters={meters}
               systemMasterMuted={systemMasterMuted}
               micDevices={micDevices}
-              onChangeMode={(m) => void changeCaptureMode(m)}
+              onChangeMode={(m) => changeCaptureMode(m)}
               onOpenSourcePicker={(tab) => {
                 setSourcePickerTab(tab);
                 setSourcePickerOpen(true);
-                void refreshSources();
+                void refreshSources(tab);
               }}
               onStartRegionSelect={() => void startRegionSelect()}
               onUpdateConfig={(patch) => void updateConfig(patch)}
@@ -1046,7 +1087,7 @@ const MainApp: React.FC = () => {
         sources={sources}
         selectedId={selectedSource?.id ?? null}
         loading={sourcesLoading}
-        onRefresh={() => void refreshSources()}
+        onRefresh={(kind) => void refreshSources(kind || sourcePickerTab)}
         onSelect={(src) => {
           setSelectedSource(src);
           setCaptureMode(src.kind === 'window' ? 'window' : 'screen');

@@ -58,8 +58,8 @@ function parseQuery(): {
 }
 
 export const RegionSelector: React.FC = () => {
-  const meta = useMemo(() => parseQuery(), []);
-  const [box, setBox] = useState<Box | null>(meta.initial);
+  const [meta, setMeta] = useState(() => parseQuery());
+  const [box, setBox] = useState<Box | null>(() => parseQuery().initial);
   const [drag, setDrag] = useState<{
     kind: DragKind;
     startX: number;
@@ -69,7 +69,23 @@ export const RegionSelector: React.FC = () => {
 
   useEffect(() => {
     document.documentElement.classList.add('transparent-page');
-    return () => document.documentElement.classList.remove('transparent-page');
+    const unsub = window.glint?.onRegionInit((payload) => {
+      setMeta({
+        displayId: payload.displayId,
+        bx: payload.bx,
+        by: payload.by,
+        bw: payload.bw,
+        bh: payload.bh,
+        sf: payload.sf,
+        initial: payload.initial
+      });
+      setBox(payload.initial);
+      setDrag(null);
+    });
+    return () => {
+      document.documentElement.classList.remove('transparent-page');
+      unsub?.();
+    };
   }, []);
 
   const clampBox = (b: Box): Box => {

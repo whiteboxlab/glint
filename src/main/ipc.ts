@@ -198,8 +198,8 @@ export function registerIpcHandlers(ctx: IpcContext): {
   });
 
   // Sources, Displays & Region
-  ipcMain.handle(IPC.SOURCES_LIST, () => {
-    return ctx.display.listCaptureSources(ctx.windows.getAllWindows());
+  ipcMain.handle(IPC.SOURCES_LIST, (_e, filter?: 'all' | 'screen' | 'window') => {
+    return ctx.display.listCaptureSources(ctx.windows.getAllWindows(), filter || 'all');
   });
 
   ipcMain.handle(IPC.DISPLAYS_LIST, () => {
@@ -216,8 +216,8 @@ export function registerIpcHandlers(ctx: IpcContext): {
 
   ipcMain.handle(
     IPC.REGION_START_SELECT,
-    async (_e, payload?: { displayId?: string; initialRect?: RegionRect | null }) => {
-      const displays = await ctx.display.listDisplays();
+    (_e, payload?: { displayId?: string; initialRect?: RegionRect | null }) => {
+      const displays = ctx.display.listDisplaysFast();
       const target =
         displays.find((d) => d.id === payload?.displayId) ||
         displays.find((d) => d.isPrimary) ||

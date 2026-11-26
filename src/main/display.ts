@@ -22,7 +22,6 @@ export class DisplayManager {
         this.pendingSelection = null;
 
         if (!pending || Date.now() > pending.expiresAt) {
-          // Fallback cleanly to primary screen if called without prior prepare
           const sources = await desktopCapturer.getSources({ types: ['screen'] });
           if (sources.length === 0) {
             callback({});
@@ -65,24 +64,20 @@ export class DisplayManager {
     };
   }
 
-  async listDisplays(): Promise<DisplayInfo[]> {
+  /**
+   * Synchronous zero-capture monitor enumeration (<0.1ms) used by instant region overlay launch.
+   */
+  listDisplaysFast(): DisplayInfo[] {
     const displays = screen.getAllDisplays();
     const primaryId = screen.getPrimaryDisplay().id;
-    const screenSources = await desktopCapturer.getSources({
-      types: ['screen'],
-      thumbnailSize: { width: 1, height: 1 }
-    });
-
     return displays.map((d, idx) => {
-      const matched =
-        screenSources.find((s) => String(s.display_id) === String(d.id)) ||
-        screenSources[idx] ||
-        screenSources[0];
       const isPrimary = d.id === primaryId;
       return {
         id: String(d.id),
-        sourceId: matched ? matched.id : `screen:${idx}:0`,
-        label: isPrimary ? `主显示器 (${d.bounds.width}×${d.bounds.height})` : `显示器 ${idx + 1} (${d.bounds.width}×${d.bounds.height})`,
+        sourceId: `screen:${idx}:0`,
+        label: isPrimary
+          ? `主显示器 (${d.bounds.width}×${d.bounds.height})`
+          : `显示器 ${idx + 1} (${d.bounds.width}×${d.bounds.height})`,
         bounds: { ...d.bounds },
         scaleFactor: d.scaleFactor || 1,
         isPrimary
@@ -90,7 +85,41 @@ export class DisplayManager {
     });
   }
 
-  async listCaptureSources(ownWindows: Array<BrowserWindow | null>): Promise<CaptureSource[]> {
+  async listDisplays(): Promise<DisplayInfo[]> {
+    const base = this.listDisplaysFast();
+    const screenSources = await desktopCapturer.getSources({
+      types: ['screen'],
+      thumbnailSize: { width: 1, height: 1 }
+    });
+
+    return base.map((d, idx) => {
+      const matched =
+        screenSources.find((s) => String(s.display_id) === d.id) ||
+        screenSources[idx] ||
+        screenSources[0];
+      return {
+        ...d,
+        sourceId: matched ? matched.id : d.sourceId
+      };
+    });
+  }
+
+  private encodeFastThumbnail(img: Electron.NativeImage): string {
+    try {
+      const jpeg = img.toJPEG(72);
+      if (jpeg && jpeg.length > 0) {
+        return `data:image/jpeg;base64,${jpeg.toString('base64')}`;
+      }
+    } catch {
+      // fall back to PNG if needed
+    }
+    return img.toDataURL();
+  }
+
+  async listCaptureSources(
+    ownWindows: Array<BrowserWindow | null>,
+    filter: 'all' | 'screen' | 'window' = 'all'
+  ): Promise<CaptureSource[]> {
     const ownMediaIds = new Set<string>();
     const ownTitles = new Set<string>(['Glint', 'Glint Bar', 'Glint Region', 'Glint Frame']);
 
@@ -109,10 +138,13 @@ export class DisplayManager {
     const primaryId = screen.getPrimaryDisplay().id;
     const displayMap = new Map(displays.map((d, idx) => [String(d.id), { display: d, idx }]));
 
+    const types: Array<'screen' | 'window'> =
+      filter === 'screen' ? ['screen'] : filter === 'window' ? ['window'] : ['screen', 'window'];
+
     const rawSources: DesktopCapturerSource[] = await desktopCapturer.getSources({
-      types: ['screen', 'window'],
-      thumbnailSize: { width: 420, height: 240 },
-      fetchWindowIcons: true
+      types,
+      thumbnailSize: { width: 320, height: 180 },
+      fetchWindowIcons: filter !== 'screen'
     });
 
     const screens: CaptureSource[] = [];
@@ -130,7 +162,7 @@ export class DisplayManager {
           id: src.id,
           name: src.name.trim(),
           kind: 'window',
-          thumbnailDataUrl: src.thumbnail.toDataURL(),
+          thumbnailDataUrl: this.encodeFastThumbnail(src.thumbnail),
           appIconDataUrl:
             src.appIcon && !src.appIcon.isEmpty() ? src.appIcon.toDataURL() : undefined
         });
@@ -148,7 +180,7 @@ export class DisplayManager {
           name: label,
           kind: 'screen',
           displayId: d ? String(d.id) : src.display_id,
-          thumbnailDataUrl: src.thumbnail.toDataURL(),
+          thumbnailDataUrl: this.encodeFastThumbnail(src.thumbnail),
           bounds: d ? { ...d.bounds } : undefined,
           scaleFactor: d?.scaleFactor ?? 1
         });

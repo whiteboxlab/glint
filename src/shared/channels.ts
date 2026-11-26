@@ -23,6 +23,7 @@ export const IPC = {
   DISPLAYS_LIST: 'displays:list',
   DISPLAY_PREPARE_SELECT: 'display:prepare-select',
   REGION_START_SELECT: 'region:start-select',
+  REGION_INIT_EVENT: 'region:init-event',
   REGION_CONFIRM: 'region:confirm',
   REGION_CANCEL: 'region:cancel',
   REGION_FRAME_SHOW: 'region:frame-show',
