@@ -1,0 +1,97 @@
+@font-face {
+  font-family: 'Inter';
+  src: url('../assets/fonts/InterVariable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root,
+[data-theme='light'] {
+  --font-sans: 'Inter', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif;
+  --font-mono: 'Inter', 'Cascadia Mono', 'Consolas', sans-serif;
+
+  /* Light Porcelain Studio Palette */
+  --bg-canvas: #f5f5f7;
+  --bg-sidebar: #f0f0f3;
+  --bg-surface: #ffffff;
+  --bg-subtle: #eceef2;
+  --bg-hover: #e5e7ec;
+  --bg-active: #18181b;
+  --fg-on-active: #ffffff;
+
+  --text-primary: #141518;
+  --text-secondary: #4b505b;
+  --text-muted: #5d6370;
+  --text-faint: #6c7280;
+
+  --border-subtle: #e4e5ea;
+  --border-strong: #d1d4dc;
+  --divider: #ebecef;
+
+  --accent-record: #e11d48;
+  --accent-record-hover: #be123c;
+  --accent-record-soft: #fff1f2;
+  --accent-record-text: #be123c;
+
+  --status-ok: #059669;
+  --status-ok-soft: #ecfdf5;
+  --status-warn: #b45309;
+  --status-warn-bg: #fffbeb;
+  --status-warn-border: #fde68a;
+
+  --meter-track: #e4e5ea;
+  --meter-low: #10b981;
+  --meter-mid: #f59e0b;
+  --meter-high: #e11d48;
+
+  --tooltip-bg: #18181b;
+  --tooltip-fg: #fafafa;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-full: 999px;
+
+  --popover-shadow: 0 8px 24px rgba(15, 23, 42, 0.1);
+}
+
+[data-theme='dark'] {
+  --bg-canvas: #111214;
+  --bg-sidebar: #16171a;
+  --bg-surface: #1b1d21;
+  --bg-subtle: #23262c;
+  --bg-hover: #2b2f37;
+  --bg-active: #f4f4f5;
+  --fg-on-active: #141518;
+
+  --text-primary: #f4f4f6;
+  --text-secondary: #b4b9c4;
+  --text-muted: #9399a6;
+  --text-faint: #7d8492;
+
+  --border-subtle: #2a2d35;
+  --border-strong: #3a3f4a;
+  --divider: #252830;
+
+  --accent-record: #f43f5e;
+  --accent-record-hover: #e11d48;
+  --accent-record-soft: #2e151c;
+  --accent-record-text: #fda4af;
+
+  --status-ok: #34d399;
+  --status-ok-soft: #0f2920;
+  --status-warn: #fbbf24;
+  --status-warn-bg: #29200e;
+  --status-warn-border: #594115;
+
+  --meter-track: #2b2f37;
+  --meter-low: #10b981;
+  --meter-mid: #f59e0b;
+  --meter-high: #f43f5e;
+
+  --tooltip-bg: #f4f4f6;
+  --tooltip-fg: #141518;
+
+  --popover-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+}
