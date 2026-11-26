@@ -1,5 +1,6 @@
 import { BrowserWindow, desktopCapturer, screen, session, type DesktopCapturerSource } from 'electron';
 import { DISPLAY_SELECT_TTL_MS } from '../shared/constants';
+import { alignEven } from '../shared/utils';
 import type { CaptureSource, DisplayInfo } from '../shared/types';
 
 interface PendingDisplaySelection {
@@ -73,8 +74,8 @@ export class DisplayManager {
     return displays.map((d, idx) => {
       const isPrimary = d.id === primaryId;
       const sf = d.scaleFactor || 1;
-      const physW = Math.round(d.bounds.width * sf);
-      const physH = Math.round(d.bounds.height * sf);
+      const physW = alignEven(Math.round(d.bounds.width * sf), 2);
+      const physH = alignEven(Math.round(d.bounds.height * sf), 2);
       return {
         id: String(d.id),
         sourceId: `screen:${idx}:0`,
@@ -174,12 +175,12 @@ export class DisplayManager {
         const d = entry?.display || displays[screens.length];
         const isPrimary = d ? d.id === primaryId : screens.length === 0;
         const sf = d?.scaleFactor || 1;
-        const physW = d ? Math.round(d.bounds.width * sf) : 0;
-        const physH = d ? Math.round(d.bounds.height * sf) : 0;
+        const physW = d ? alignEven(Math.round(d.bounds.width * sf), 2) : 0;
+        const physH = d ? alignEven(Math.round(d.bounds.height * sf), 2) : 0;
         const label = d
           ? isPrimary
-            ? `主屏幕 ${physW}×${physH}`
-            : `屏幕 ${(entry?.idx ?? screens.length) + 1} ${physW}×${physH}`
+            ? '主屏幕'
+            : `屏幕 ${(entry?.idx ?? screens.length) + 1} (${physW}×${physH})`
           : src.name || `屏幕 ${screens.length + 1}`;
         screens.push({
           id: src.id,

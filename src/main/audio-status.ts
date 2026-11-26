@@ -57,11 +57,29 @@ public class GlintCoreAudio {
         int GetValue(ref PROPERTYKEY key, out PROPVARIANT pv);
     }
 
+    // Exact Microsoft endpointvolume.h IAudioEndpointVolume vtable (after IUnknown):
+    // 1: RegisterControlChangeNotify   2: UnregisterControlChangeNotify
+    // 3: GetChannelCount               4: SetMasterVolumeLevel
+    // 5: SetMasterVolumeLevelScalar    6: GetMasterVolumeLevel
+    // 7: GetMasterVolumeLevelScalar    8: SetChannelVolumeLevel
+    // 9: SetChannelVolumeLevelScalar  10: GetChannelVolumeLevel
+    // 11: GetChannelVolumeLevelScalar 12: SetMute
+    // 13: GetMute
     [Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IAudioEndpointVolume {
-        int NotImpl1(); int NotImpl2(); int NotImpl3(); int NotImpl4();
-        int NotImpl5(); int NotImpl6(); int NotImpl7(); int NotImpl8();
-        int NotImpl9(); int NotImpl10(); int NotImpl11();
+        int RegisterControlChangeNotify();
+        int UnregisterControlChangeNotify();
+        int GetChannelCount(out uint channelCount);
+        int SetMasterVolumeLevel();
+        int SetMasterVolumeLevelScalar();
+        int GetMasterVolumeLevel();
+        [PreserveSig]
+        int GetMasterVolumeLevelScalar(out float level);
+        int SetChannelVolumeLevel();
+        int SetChannelVolumeLevelScalar();
+        int GetChannelVolumeLevel();
+        int GetChannelVolumeLevelScalar();
+        int SetMute();
         [PreserveSig]
         int GetMute([MarshalAs(UnmanagedType.Bool)] out bool pbMute);
     }

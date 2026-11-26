@@ -289,7 +289,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
           <div className="preview-meta-bar">
             <div className="preview-meta-group">
               <span className="meta-datum tabular-nums">
-                {previewWidth > 0 ? `${previewWidth} × ${previewHeight}` : '等待画面'}
+                {previewWidth > 0 ? `输出 ${previewWidth} × ${previewHeight}` : '等待画面'}
               </span>
               <span className="meta-datum tabular-nums">{config.fps} fps</span>
               {isRecording && (

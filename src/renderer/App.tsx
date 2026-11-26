@@ -81,7 +81,7 @@ const DEMO_LIBRARY: RecordingMeta[] = [
 const DEMO_SOURCES: CaptureSource[] = [
   {
     id: 'screen:0:0',
-    name: '主屏幕 2560×1440',
+    name: '主屏幕',
     kind: 'screen',
     displayId: '0',
     thumbnailDataUrl:

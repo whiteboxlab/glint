@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseCoreAudioLine } from '../src/main/audio-status';
+import { parseCoreAudioLine, SystemAudioMuteWatcher } from '../src/main/audio-status';
 
 function encode(s: string): string {
   return Buffer.from(s, 'utf8').toString('base64');
@@ -34,5 +34,19 @@ describe('main/audio-status parseCoreAudioLine', () => {
   it('returns null on malformed lines', () => {
     expect(parseCoreAudioLine('READY')).toBeNull();
     expect(parseCoreAudioLine('0|only-two')).toBeNull();
+  });
+
+  it('reads Windows CoreAudio mute state stably without mutating it', async () => {
+    if (process.platform !== 'win32') return;
+    const watcher = new SystemAudioMuteWatcher();
+    try {
+      const first = await watcher.getStatus();
+      const second = await watcher.getStatus();
+      expect(typeof first.muted).toBe('boolean');
+      expect(second.muted).toBe(first.muted);
+      expect(first.consoleId.length).toBeGreaterThan(0);
+    } finally {
+      watcher.dispose();
+    }
   });
 });
