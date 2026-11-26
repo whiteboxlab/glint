@@ -41,10 +41,10 @@ All shortcuts can be customized in **Settings → Global Hotkeys**:
 
 | Action | Default Shortcut |
 | --- | --- |
-| Start / Stop Recording | `Alt + Shift + R` |
+| Start / Stop Recording | `Alt + Shift + G` |
 | Pause / Resume Recording | `Alt + Shift + P` |
 | Show / Hide Floating Bar | `Alt + Shift + H` |
-| Select Recording Region | `Alt + Shift + A` |
+| Select Recording Region | `Alt + Shift + X` |
 
 ---
 

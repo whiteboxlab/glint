@@ -1,10 +1,10 @@
 import type { AppConfig, HotkeyConfig, ResolutionPreset } from './types';
 
 export const DEFAULT_HOTKEYS: HotkeyConfig = {
-  toggleRecord: 'Alt+Shift+R',
+  toggleRecord: 'Alt+Shift+G',
   pauseResume: 'Alt+Shift+P',
   toggleFloatingBar: 'Alt+Shift+H',
-  selectRegion: 'Alt+Shift+A'
+  selectRegion: 'Alt+Shift+X'
 };
 
 export const DEFAULT_CONFIG: AppConfig = {

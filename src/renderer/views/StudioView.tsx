@@ -58,6 +58,7 @@ interface StudioViewProps {
   meters: MeterLevels;
   audioEndpoint: SystemAudioEndpointStatus;
   audioCheck: AudioCheckStatus;
+  toggleHotkeyConflict: string | null;
   micDevices: AudioDeviceOption[];
   onChangeMode: (mode: CaptureMode) => void;
   onOpenSourcePicker: (tab: 'screen' | 'window') => void;
@@ -66,6 +67,7 @@ interface StudioViewProps {
   onToggleSystemAudio: () => void;
   onToggleMicAudio: () => void;
   onRunAudioCheck: () => void;
+  onOpenSettings: () => void;
   onPickSaveDir: () => void;
   onOpenSaveDir: () => void;
   onHideToFloatingBar: () => void;
@@ -92,6 +94,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
   meters,
   audioEndpoint,
   audioCheck,
+  toggleHotkeyConflict,
   micDevices,
   onChangeMode,
   onOpenSourcePicker,
@@ -100,6 +103,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
   onToggleSystemAudio,
   onToggleMicAudio,
   onRunAudioCheck,
+  onOpenSettings,
   onPickSaveDir,
   onOpenSaveDir,
   onHideToFloatingBar,
@@ -500,7 +504,7 @@ export const StudioView: React.FC<StudioViewProps> = ({
           </div>
 
           {/* Quick Behavior & Hotkey Hint */}
-          <div className="deck-section" style={{ marginTop: 'auto' }}>
+          <div className="deck-section">
             <div className="param-row">
               <span className="param-label">开录自动收起悬浮条</span>
               <button
@@ -517,9 +521,23 @@ export const StudioView: React.FC<StudioViewProps> = ({
             </div>
             <div className="param-row">
               <span className="param-label">开始 / 停止快捷键</span>
-              <span className="tabular-nums" style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-primary)' }}>
-                {formatAccelerator(config.hotkeys.toggleRecord)}
-              </span>
+              <Tooltip
+                label={
+                  toggleHotkeyConflict
+                    ? `${toggleHotkeyConflict}，点击前往设置修改`
+                    : '点击前往设置修改快捷键'
+                }
+              >
+                <button
+                  type="button"
+                  className={`hotkey-link-btn tabular-nums${toggleHotkeyConflict ? ' conflict' : ''}`}
+                  onClick={onOpenSettings}
+                >
+                  {toggleHotkeyConflict
+                    ? '快捷键冲突 点击修改'
+                    : formatAccelerator(config.hotkeys.toggleRecord)}
+                </button>
+              </Tooltip>
             </div>
           </div>
         </div>

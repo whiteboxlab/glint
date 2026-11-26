@@ -64,6 +64,7 @@ export interface GlintBridge {
   onSyncState: (listener: (state: SessionSyncState) => void) => () => void;
   onRemoteAction: (listener: (action: WindowAction) => void) => () => void;
   onSaveProgress: (listener: (progress: { percent: number; phase: string }) => void) => () => void;
+  getHotkeyStatus: () => Promise<HotkeyRegisterResult>;
   onHotkeyStatus: (listener: (result: HotkeyRegisterResult) => void) => () => void;
   onRegionSelected: (listener: (rect: RegionRect | null) => void) => () => void;
 
@@ -143,6 +144,7 @@ const api: GlintBridge = {
     ipcRenderer.on(IPC.REC_SAVE_PROGRESS, handler);
     return () => ipcRenderer.removeListener(IPC.REC_SAVE_PROGRESS, handler);
   },
+  getHotkeyStatus: () => ipcRenderer.invoke(IPC.HOTKEY_STATUS_GET),
   onHotkeyStatus: (listener) => {
     const handler = (_e: Electron.IpcRendererEvent, result: HotkeyRegisterResult) => listener(result);
     ipcRenderer.on(IPC.HOTKEY_STATUS_EVENT, handler);

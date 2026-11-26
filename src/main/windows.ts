@@ -50,10 +50,10 @@ export class WindowManager {
 
     const win = new BrowserWindow({
       title: 'Glint',
-      width: 1080,
-      height: 690,
+      width: 1060,
+      height: 670,
       minWidth: 940,
-      minHeight: 600,
+      minHeight: 620,
       frame: false,
       show: false,
       backgroundColor: theme === 'dark' ? '#111214' : '#F5F5F7',

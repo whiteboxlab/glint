@@ -4,6 +4,7 @@ import type {
   AppConfig,
   CaptureMode,
   CaptureSource,
+  HotkeyRegisterResult,
   RecordingMeta,
   RecordingState,
   RegionRect,
@@ -215,6 +216,7 @@ const MainApp: React.FC = () => {
   // Feedback & Dialogs
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [closeConfirmOpen, setCloseConfirmOpen] = useState(false);
+  const [hotkeyStatus, setHotkeyStatus] = useState<HotkeyRegisterResult>({ ok: true, failed: [] });
 
   // Mutable engine refs
   const rawDesktopStreamRef = useRef<MediaStream | null>(null);
@@ -319,12 +321,13 @@ const MainApp: React.FC = () => {
 
     void (async () => {
       try {
-        const [cfg, caps, maxState, screenSources, devices] = await Promise.all([
+        const [cfg, caps, maxState, screenSources, devices, hkStatus] = await Promise.all([
           window.glint!.getConfig(),
           window.glint!.getCapabilities(),
           window.glint!.windowIsMaximized(),
           window.glint!.listSources('screen'),
-          listAudioInputDevices()
+          listAudioInputDevices(),
+          window.glint!.getHotkeyStatus()
         ]);
         if (!mounted) return;
         setConfig(cfg);
@@ -332,6 +335,7 @@ const MainApp: React.FC = () => {
         setIsMaximized(maxState);
         setSources(screenSources);
         setMicDevices(devices);
+        setHotkeyStatus(hkStatus);
 
         const defaultScreen =
           screenSources.find((s) => s.kind === 'screen') || screenSources[0] || null;
@@ -1050,9 +1054,13 @@ const MainApp: React.FC = () => {
     });
 
     const unsubHotkey = window.glint.onHotkeyStatus((res) => {
+      setHotkeyStatus(res);
       if (!res.ok && res.failed.length > 0) {
         const first = res.failed[0];
-        pushToast(`快捷键 ${first.accelerator} 注册失败：${first.reason}`, 'error');
+        pushToast(`快捷键 ${first.accelerator} 注册失败：${first.reason}`, 'error', {
+          label: '去修改',
+          onClick: () => setNavTab('settings')
+        });
       }
     });
 
@@ -1205,6 +1213,9 @@ const MainApp: React.FC = () => {
               meters={meters}
               audioEndpoint={audioEndpoint}
               audioCheck={audioCheck}
+              toggleHotkeyConflict={
+                hotkeyStatus.failed.find((f) => f.action === 'toggleRecord')?.reason || null
+              }
               micDevices={micDevices}
               onChangeMode={(m) => changeCaptureMode(m)}
               onOpenSourcePicker={(tab) => {
@@ -1217,6 +1228,7 @@ const MainApp: React.FC = () => {
               onToggleSystemAudio={toggleSystemAudio}
               onToggleMicAudio={toggleMicAudio}
               onRunAudioCheck={() => void runAudioCheck()}
+              onOpenSettings={() => setNavTab('settings')}
               onPickSaveDir={async () => {
                 const picked = await window.glint?.pickSaveDir();
                 if (picked) {
@@ -1274,6 +1286,7 @@ const MainApp: React.FC = () => {
             <SettingsView
               config={config}
               capabilities={capabilities}
+              hotkeyStatus={hotkeyStatus}
               onUpdateConfig={(patch) => void updateConfig(patch)}
               onPickSaveDir={async () => {
                 const picked = await window.glint?.pickSaveDir();

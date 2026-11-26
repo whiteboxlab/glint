@@ -1,11 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import { formatAccelerator } from '../../shared/utils';
-import type { AppConfig, HotkeyConfig, SystemCapabilities, ThemeMode } from '../../shared/types';
+import type {
+  AppConfig,
+  HotkeyConfig,
+  HotkeyRegisterResult,
+  SystemCapabilities,
+  ThemeMode
+} from '../../shared/types';
 import { IconFolder } from '../components/Icons';
 
 interface SettingsViewProps {
   config: AppConfig;
   capabilities: SystemCapabilities | null;
+  hotkeyStatus: HotkeyRegisterResult;
   onUpdateConfig: (patch: Partial<AppConfig>) => void;
   onPickSaveDir: () => void;
   onResetHotkeys: () => void;
@@ -44,6 +51,7 @@ function keyEventToAccelerator(e: KeyboardEvent): string | null {
 export const SettingsView: React.FC<SettingsViewProps> = ({
   config,
   capabilities,
+  hotkeyStatus,
   onUpdateConfig,
   onPickSaveDir,
   onResetHotkeys
@@ -198,15 +206,26 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
           {HOTKEY_LABELS.map((item) => {
             const isListening = capturingKey === item.key;
+            const conflict = hotkeyStatus.failed.find((f) => f.action === item.key);
             return (
               <div key={item.key} className="settings-row">
                 <div className="settings-row-info">
                   <span className="settings-row-label">{item.label}</span>
-                  <span className="settings-row-hint">{item.hint}</span>
+                  <span
+                    className="settings-row-hint"
+                    style={conflict ? { color: 'var(--accent-record-text)' } : undefined}
+                  >
+                    {conflict ? `${conflict.accelerator} ${conflict.reason}，请点击右侧重设` : item.hint}
+                  </span>
                 </div>
                 <button
                   type="button"
                   className={`hotkey-capture-btn${isListening ? ' listening' : ''}`}
+                  style={
+                    !isListening && conflict
+                      ? { borderColor: 'var(--accent-record)', color: 'var(--accent-record-text)' }
+                      : undefined
+                  }
                   onClick={() => setCapturingKey(isListening ? null : item.key)}
                 >
                   {isListening ? '请按下组合键...' : formatAccelerator(config.hotkeys[item.key])}

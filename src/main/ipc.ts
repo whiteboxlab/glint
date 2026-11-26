@@ -3,9 +3,11 @@ import path from 'path';
 import { spawn, type ChildProcess } from 'child_process';
 import { app, dialog, ipcMain, powerSaveBlocker } from 'electron';
 import { IPC } from '../shared/channels';
+import { DEFAULT_HOTKEYS } from '../shared/constants';
 import { generateDefaultFilename, sanitizeFilename } from '../shared/utils';
 import type {
   AppConfig,
+  HotkeyRegisterResult,
   RegionRect,
   SaveRecordingPayload,
   SaveRecordingResult,
@@ -53,6 +55,7 @@ export function registerIpcHandlers(ctx: IpcContext): {
     savePhase: ''
   };
   let selftestToneProc: ChildProcess | null = null;
+  let lastHotkeyResult: HotkeyRegisterResult = { ok: true, failed: [] };
 
   const setPowerBlocker = (active: boolean) => {
     if (active && powerBlockerId === null) {
@@ -73,19 +76,45 @@ export function registerIpcHandlers(ctx: IpcContext): {
   };
 
   const applyHotkeys = () => {
-    const cfg = ctx.store.get();
-    const res = ctx.hotkeys.apply(cfg.hotkeys, {
+    let cfg = ctx.store.get();
+    const handlers = {
       toggleRecord: () => dispatchActionToMain('toggle-record'),
       pauseResume: () => dispatchActionToMain('pause-resume'),
       toggleFloatingBar: () => {
         ctx.windows.toggleFloatingBar();
       },
       selectRegion: () => dispatchActionToMain('select-region')
-    });
+    };
+
+    let res = ctx.hotkeys.apply(cfg.hotkeys, handlers);
+
+    // Auto-migrate legacy defaults (Alt+Shift+R / Alt+Shift+A) if occupied by apps like Feishu/Lark
+    if (!res.ok) {
+      const nextHotkeys = { ...cfg.hotkeys };
+      let migrated = false;
+      for (const item of res.failed) {
+        if (item.action === 'toggleRecord' && item.accelerator.toLowerCase() === 'alt+shift+r') {
+          nextHotkeys.toggleRecord = DEFAULT_HOTKEYS.toggleRecord;
+          migrated = true;
+        }
+        if (item.action === 'selectRegion' && item.accelerator.toLowerCase() === 'alt+shift+a') {
+          nextHotkeys.selectRegion = DEFAULT_HOTKEYS.selectRegion;
+          migrated = true;
+        }
+      }
+      if (migrated) {
+        cfg = ctx.store.update({ hotkeys: nextHotkeys });
+        res = ctx.hotkeys.apply(cfg.hotkeys, handlers);
+      }
+    }
+
+    lastHotkeyResult = res;
     if (ctx.windows.mainWindow && !ctx.windows.mainWindow.isDestroyed()) {
       ctx.windows.mainWindow.webContents.send(IPC.HOTKEY_STATUS_EVENT, res);
     }
   };
+
+  ipcMain.handle(IPC.HOTKEY_STATUS_GET, () => lastHotkeyResult);
 
   // App capabilities
   ipcMain.handle(IPC.APP_CAPABILITIES, (): SystemCapabilities => {

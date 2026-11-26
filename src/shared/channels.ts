@@ -53,6 +53,7 @@ export const IPC = {
   SYNC_STATE_EVENT: 'sync:state-event',
   REMOTE_ACTION_DISPATCH: 'remote:action-dispatch',
   REMOTE_ACTION_EVENT: 'remote:action-event',
+  HOTKEY_STATUS_GET: 'hotkey:status-get',
   HOTKEY_STATUS_EVENT: 'hotkey:status-event',
   REGION_SELECTED_EVENT: 'region:selected-event',
   SELFTEST_PLAY_TONE: 'selftest:play-tone',

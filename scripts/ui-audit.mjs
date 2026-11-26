@@ -47,7 +47,7 @@ server.listen(0, '127.0.0.1', async () => {
     await runAudit([
       `${base}/#/main`,
       '--size',
-      '1080x690',
+      '1060x670',
       '--strict',
       '--out',
       '.ui-audit/r3-main',
@@ -66,7 +66,7 @@ server.listen(0, '127.0.0.1', async () => {
     await runAudit([
       `${base}/#/main`,
       '--size',
-      '1080x690',
+      '1060x670',
       '--selector',
       '.control-deck',
       '--strict',
@@ -77,7 +77,7 @@ server.listen(0, '127.0.0.1', async () => {
     await runAudit([
       `${base}/#/main`,
       '--size',
-      '1080x690',
+      '1060x670',
       '--selector',
       '.control-deck',
       '--steps',
