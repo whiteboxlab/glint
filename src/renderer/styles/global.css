@@ -1456,9 +1456,26 @@ textarea {
   width: 100%;
   height: 100%;
   display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 4px;
+}
+
+.floating-hint-pill {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: var(--radius-full);
+  background: #16171a;
+  color: #e4e4e7;
+  border: 1px solid #2e313a;
+  font-size: 12px;
+  font-weight: 500;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 4px;
+  animation: tooltip-in 0.16s ease-out;
 }
 
 .floating-pill {

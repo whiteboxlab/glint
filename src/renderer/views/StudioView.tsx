@@ -306,10 +306,10 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   <span>重选区域</span>
                 </button>
               )}
-              <Tooltip label={`收起为迷你悬浮条 (${formatAccelerator(config.hotkeys.toggleFloatingBar)})`}>
+              <Tooltip label={`切为隐身悬浮条，不会录进视频 (${formatAccelerator(config.hotkeys.toggleFloatingBar)})`}>
                 <button type="button" className="soft-btn" onClick={onHideToFloatingBar}>
                   <IconPillBar size={14} />
-                  <span>悬浮条</span>
+                  <span>隐身悬浮条</span>
                 </button>
               </Tooltip>
             </div>
@@ -506,12 +506,12 @@ export const StudioView: React.FC<StudioViewProps> = ({
           {/* Quick Behavior & Hotkey Hint */}
           <div className="deck-section">
             <div className="param-row">
-              <span className="param-label">开录自动收起悬浮条</span>
+              <span className="param-label">开录切为隐身悬浮条</span>
               <button
                 type="button"
                 role="switch"
                 aria-checked={config.autoHideMainWindow}
-                aria-label="开录自动收起悬浮条"
+                aria-label="开录切为隐身悬浮条"
                 disabled={isBusy}
                 className={`toggle${config.autoHideMainWindow ? ' on' : ''}`}
                 onClick={() => onUpdateConfig({ autoHideMainWindow: !config.autoHideMainWindow })}

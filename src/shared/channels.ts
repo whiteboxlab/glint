@@ -11,6 +11,9 @@ export const IPC = {
   FLOATING_BAR_HIDE: 'floating-bar:hide',
   FLOATING_BAR_TOGGLE: 'floating-bar:toggle',
   FLOATING_BAR_MOVE: 'floating-bar:move',
+  FLOATING_BAR_MINIMIZE_TO_TRAY: 'floating-bar:minimize-to-tray',
+  FLOATING_BAR_HINT_STATE: 'floating-bar:hint-state',
+  FLOATING_BAR_HINT_DISMISS: 'floating-bar:hint-dismiss',
 
   // Config
   CONFIG_GET: 'config:get',

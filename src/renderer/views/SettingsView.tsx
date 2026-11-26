@@ -109,14 +109,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
           <div className="settings-row">
             <div className="settings-row-info">
-              <span className="settings-row-label">开录自动收起至悬浮条</span>
-              <span className="settings-row-hint">开始录制后隐藏主窗，仅保留隐身悬浮控制条</span>
+              <span className="settings-row-label">开录自动切为隐身悬浮条</span>
+              <span className="settings-row-hint">开始录制后隐藏主窗，仅留隐身悬浮条（不会录进画面）</span>
             </div>
             <button
               type="button"
               role="switch"
               aria-checked={config.autoHideMainWindow}
-              aria-label="开关开录自动收起至悬浮条"
+              aria-label="开关开录自动切为隐身悬浮条"
               className={`toggle${config.autoHideMainWindow ? ' on' : ''}`}
               onClick={() => onUpdateConfig({ autoHideMainWindow: !config.autoHideMainWindow })}
             >

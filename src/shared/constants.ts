@@ -22,7 +22,9 @@ export const DEFAULT_CONFIG: AppConfig = {
   openFolderAfterSave: false,
   preferHardwareEncoder: true,
   theme: 'light',
-  hotkeys: { ...DEFAULT_HOTKEYS }
+  hotkeys: { ...DEFAULT_HOTKEYS },
+  seenFloatingBarHint: false,
+  seenTrayMinimizeHint: false
 };
 
 export const RESOLUTION_MAX_HEIGHT: Record<ResolutionPreset, number | null> = {

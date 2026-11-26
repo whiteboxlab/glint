@@ -1,8 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { formatDuration } from '../../shared/utils';
 import type { SessionSyncState, WindowAction } from '../../shared/types';
 import {
   IconMic,
+  IconMinimize,
   IconPause,
   IconPlay,
   IconRestore,
@@ -23,28 +24,67 @@ const INITIAL_STATE: SessionSyncState = {
 };
 
 export const FloatingBar: React.FC = () => {
+  const isBrowserDemo = typeof window !== 'undefined' && !window.glint;
   const [sync, setSync] = useState<SessionSyncState>(INITIAL_STATE);
+  const [showHint, setShowHint] = useState<boolean>(
+    isBrowserDemo && window.location.hash.includes('hint=1')
+  );
+  const hintTimerRef = useRef<number | null>(null);
   const draggingRef = useRef<{ active: boolean; lastX: number; lastY: number }>({
     active: false,
     lastX: 0,
     lastY: 0
   });
 
-  useEffect(() => {
-    document.documentElement.classList.add('transparent-page');
-    const unsub = window.glint?.onSyncState((next) => setSync(next));
-    return () => {
-      document.documentElement.classList.remove('transparent-page');
-      unsub?.();
-    };
+  const dismissHint = useCallback(() => {
+    if (hintTimerRef.current) {
+      window.clearTimeout(hintTimerRef.current);
+      hintTimerRef.current = null;
+    }
+    setShowHint((prev) => {
+      if (prev) {
+        void window.glint?.dismissFloatingBarHint();
+      }
+      return false;
+    });
   }, []);
 
+  useEffect(() => {
+    document.documentElement.classList.add('transparent-page');
+    const unsubSync = window.glint?.onSyncState((next) => setSync(next));
+    const unsubHint = window.glint?.onFloatingBarHintState((shouldShow) => {
+      if (hintTimerRef.current) {
+        window.clearTimeout(hintTimerRef.current);
+        hintTimerRef.current = null;
+      }
+      setShowHint(shouldShow);
+      if (shouldShow) {
+        hintTimerRef.current = window.setTimeout(() => {
+          dismissHint();
+        }, 4200);
+      }
+    });
+    return () => {
+      document.documentElement.classList.remove('transparent-page');
+      if (hintTimerRef.current) window.clearTimeout(hintTimerRef.current);
+      unsubSync?.();
+      unsubHint?.();
+    };
+  }, [dismissHint]);
+
   const dispatch = (action: WindowAction) => {
+    dismissHint();
     void window.glint?.dispatchRemoteAction(action);
+  };
+
+  const minimizeToTray = () => {
+    dismissHint();
+    void window.glint?.floatingBarMinimizeToTray();
   };
 
   const onMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest('button')) return;
+    dismissHint();
     draggingRef.current = { active: true, lastX: e.screenX, lastY: e.screenY };
 
     const onMove = (ev: MouseEvent) => {
@@ -91,6 +131,12 @@ export const FloatingBar: React.FC = () => {
 
   return (
     <div className="floating-bar-root">
+      {showHint && (
+        <div className="floating-hint-pill" role="status">
+          仅你可见，不会录进视频
+        </div>
+      )}
+
       <div className="floating-pill" onMouseDown={onMouseDown}>
         <span
           className={`live-dot${
@@ -164,6 +210,15 @@ export const FloatingBar: React.FC = () => {
             <span>开始</span>
           </button>
         )}
+
+        <button
+          type="button"
+          className="pill-btn"
+          aria-label="缩小到系统托盘"
+          onClick={minimizeToTray}
+        >
+          <IconMinimize size={14} />
+        </button>
 
         <button
           type="button"

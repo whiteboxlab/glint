@@ -90,10 +90,19 @@ server.listen(0, '127.0.0.1', async () => {
     await runAudit([
       `${base}/#/floating-bar`,
       '--size',
-      '384x56',
+      '424x56',
       '--strict',
       '--out',
       '.ui-audit/r3-bar'
+    ]);
+
+    await runAudit([
+      `${base}/#/floating-bar?hint=1`,
+      '--size',
+      '424x92',
+      '--strict',
+      '--out',
+      '.ui-audit/r3-bar-hint'
     ]);
 
     await runAudit([

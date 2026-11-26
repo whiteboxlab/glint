@@ -77,6 +77,8 @@ export interface AppConfig {
   preferHardwareEncoder: boolean;
   theme: ThemeMode;
   hotkeys: HotkeyConfig;
+  seenFloatingBarHint?: boolean;
+  seenTrayMinimizeHint?: boolean;
 }
 
 export interface RecordingMeta {

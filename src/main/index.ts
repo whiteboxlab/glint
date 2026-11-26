@@ -184,7 +184,7 @@ app.whenReady().then(() => {
       toggleRecord: () => mainWin.webContents.send(IPC.REMOTE_ACTION_EVENT, 'toggle-record'),
       pauseResume: () => mainWin.webContents.send(IPC.REMOTE_ACTION_EVENT, 'pause-resume'),
       toggleFloatingBar: () => {
-        windows?.toggleFloatingBar();
+        windows?.toggleFloatingBar(!store.get().seenFloatingBarHint);
       },
       quit: () => {
         windows?.setQuitting(true);

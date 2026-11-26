@@ -276,22 +276,31 @@ const MainApp: React.FC = () => {
   }, [config.theme]);
 
   // Initial load: config, capabilities, sources, library, audio devices
-  const refreshLibrary = useCallback(async () => {
-    if (!window.glint) return;
-    setLibraryLoading(true);
-    try {
-      const list = await window.glint.listLibrary();
-      setLibraryItems(list);
-      setSelectedLibraryId((prev) => {
-        if (prev && list.some((i) => i.id === prev)) return prev;
-        return list[0]?.id ?? null;
-      });
-    } catch (err) {
-      pushToast(err instanceof Error ? err.message : '读取录像目录失败', 'error');
-    } finally {
-      setLibraryLoading(false);
-    }
-  }, [pushToast]);
+  const refreshLibrary = useCallback(
+    async (preferFilePath?: string): Promise<RecordingMeta[]> => {
+      if (!window.glint) return DEMO_LIBRARY;
+      setLibraryLoading(true);
+      try {
+        const list = await window.glint.listLibrary();
+        setLibraryItems(list);
+        setSelectedLibraryId((prev) => {
+          if (preferFilePath) {
+            const matched = list.find((i) => i.filePath === preferFilePath);
+            if (matched) return matched.id;
+          }
+          if (prev && list.some((i) => i.id === prev)) return prev;
+          return list[0]?.id ?? null;
+        });
+        return list;
+      } catch (err) {
+        pushToast(err instanceof Error ? err.message : '读取录像目录失败', 'error');
+        return [];
+      } finally {
+        setLibraryLoading(false);
+      }
+    },
+    [pushToast]
+  );
 
   const refreshSources = useCallback(
     async (filter: 'all' | 'screen' | 'window' = 'all'): Promise<CaptureSource[]> => {
@@ -963,12 +972,10 @@ const MainApp: React.FC = () => {
     await window.glint?.windowShowMain();
 
     if (result.ok && result.filePath) {
-      const modeTag = result.fastRemux ? '极速直出' : '已导出';
-      pushToast(`${modeTag} ${result.filename}`, 'success', {
-        label: '定位文件',
-        onClick: () => void window.glint?.revealRecording(result.filePath!)
-      });
-      await refreshLibrary();
+      await refreshLibrary(result.filePath);
+      setNavTab('library');
+      const modeTag = result.fastRemux ? '极速直出' : '已保存';
+      pushToast(`${modeTag} ${result.filename}`, 'success');
     } else {
       pushToast(result.error || '保存录像失败', 'error');
     }

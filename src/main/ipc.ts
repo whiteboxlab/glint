@@ -81,7 +81,7 @@ export function registerIpcHandlers(ctx: IpcContext): {
       toggleRecord: () => dispatchActionToMain('toggle-record'),
       pauseResume: () => dispatchActionToMain('pause-resume'),
       toggleFloatingBar: () => {
-        ctx.windows.toggleFloatingBar();
+        ctx.windows.toggleFloatingBar(!ctx.store.get().seenFloatingBarHint);
       },
       selectRegion: () => dispatchActionToMain('select-region')
     };
@@ -157,11 +157,21 @@ export function registerIpcHandlers(ctx: IpcContext): {
   });
 
   ipcMain.handle(IPC.WINDOW_HIDE_TO_BAR, () => {
-    ctx.windows.hideMainWindowToBar();
+    const showHint = !ctx.store.get().seenFloatingBarHint;
+    ctx.windows.hideMainWindowToBar(showHint);
+    const bar = ctx.windows.floatingBar;
+    if (bar && !bar.isDestroyed()) {
+      setTimeout(() => {
+        if (!bar.isDestroyed()) {
+          bar.webContents.send(IPC.SYNC_STATE_EVENT, lastSyncState);
+        }
+      }, 100);
+    }
   });
 
   ipcMain.handle(IPC.FLOATING_BAR_SHOW, () => {
-    ctx.windows.showFloatingBar();
+    const showHint = !ctx.store.get().seenFloatingBarHint;
+    ctx.windows.showFloatingBar(showHint);
     const bar = ctx.windows.floatingBar;
     if (bar && !bar.isDestroyed()) {
       setTimeout(() => {
@@ -176,8 +186,28 @@ export function registerIpcHandlers(ctx: IpcContext): {
     ctx.windows.hideFloatingBar();
   });
 
+  ipcMain.handle(IPC.FLOATING_BAR_MINIMIZE_TO_TRAY, () => {
+    ctx.windows.hideFloatingBar();
+    const cfg = ctx.store.get();
+    if (!cfg.seenTrayMinimizeHint) {
+      ctx.store.update({ seenTrayMinimizeHint: true });
+      const hk = cfg.hotkeys.toggleFloatingBar.replace(/\+/g, ' + ');
+      ctx.tray.showSilentNotice(
+        '隐身悬浮条已缩小到系统托盘',
+        `单击右下角 Glint 托盘图标，或按 ${hk} 可随时呼回（录制中不会弹出完整窗口）。`
+      );
+    }
+    return true;
+  });
+
+  ipcMain.handle(IPC.FLOATING_BAR_HINT_DISMISS, () => {
+    ctx.store.update({ seenFloatingBarHint: true });
+    ctx.windows.setFloatingBarHintExpanded(false);
+    return true;
+  });
+
   ipcMain.handle(IPC.FLOATING_BAR_TOGGLE, () => {
-    const visible = ctx.windows.toggleFloatingBar();
+    const visible = ctx.windows.toggleFloatingBar(!ctx.store.get().seenFloatingBarHint);
     if (visible && ctx.windows.floatingBar && !ctx.windows.floatingBar.isDestroyed()) {
       ctx.windows.floatingBar.webContents.send(IPC.SYNC_STATE_EVENT, lastSyncState);
     }

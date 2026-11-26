@@ -72,14 +72,17 @@ export class DisplayManager {
     const primaryId = screen.getPrimaryDisplay().id;
     return displays.map((d, idx) => {
       const isPrimary = d.id === primaryId;
+      const sf = d.scaleFactor || 1;
+      const physW = Math.round(d.bounds.width * sf);
+      const physH = Math.round(d.bounds.height * sf);
       return {
         id: String(d.id),
         sourceId: `screen:${idx}:0`,
         label: isPrimary
-          ? `主显示器 (${d.bounds.width}×${d.bounds.height})`
-          : `显示器 ${idx + 1} (${d.bounds.width}×${d.bounds.height})`,
+          ? `主显示器 (${physW}×${physH})`
+          : `显示器 ${idx + 1} (${physW}×${physH})`,
         bounds: { ...d.bounds },
-        scaleFactor: d.scaleFactor || 1,
+        scaleFactor: sf,
         isPrimary
       };
     });
@@ -170,10 +173,13 @@ export class DisplayManager {
         const entry = displayMap.get(String(src.display_id));
         const d = entry?.display || displays[screens.length];
         const isPrimary = d ? d.id === primaryId : screens.length === 0;
+        const sf = d?.scaleFactor || 1;
+        const physW = d ? Math.round(d.bounds.width * sf) : 0;
+        const physH = d ? Math.round(d.bounds.height * sf) : 0;
         const label = d
           ? isPrimary
-            ? `主屏幕 ${d.bounds.width}×${d.bounds.height}`
-            : `屏幕 ${(entry?.idx ?? screens.length) + 1} ${d.bounds.width}×${d.bounds.height}`
+            ? `主屏幕 ${physW}×${physH}`
+            : `屏幕 ${(entry?.idx ?? screens.length) + 1} ${physW}×${physH}`
           : src.name || `屏幕 ${screens.length + 1}`;
         screens.push({
           id: src.id,

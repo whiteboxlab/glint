@@ -20,6 +20,7 @@ export class WindowManager {
   private regionOverlayReady = false;
   private pendingRegionInit: Record<string, unknown> | null = null;
   private lastBarPosition: { x: number; y: number } | null = null;
+  private barHasHintSpace = false;
   private isQuitting = false;
 
   constructor(opts: WindowManagerOptions) {
@@ -93,8 +94,8 @@ export class WindowManager {
     this.mainWindow.focus();
   }
 
-  hideMainWindowToBar(): void {
-    this.showFloatingBar();
+  hideMainWindowToBar(withHint = false): void {
+    this.showFloatingBar(withHint);
     if (this.mainWindow && !this.mainWindow.isDestroyed()) {
       this.mainWindow.hide();
     }
@@ -106,7 +107,7 @@ export class WindowManager {
     }
 
     const primary = screen.getPrimaryDisplay().workArea;
-    const width = 384;
+    const width = 424;
     const height = 56;
     const defaultX = Math.round(primary.x + (primary.width - width) / 2);
     const defaultY = Math.round(primary.y + primary.height - height - 22);
@@ -146,7 +147,8 @@ export class WindowManager {
     win.on('moved', () => {
       if (!win.isDestroyed()) {
         const [x, y] = win.getPosition();
-        this.lastBarPosition = { x, y };
+        // Store position normalized to the compact 56px pill origin
+        this.lastBarPosition = { x, y: this.barHasHintSpace ? y + 36 : y };
       }
     });
 
@@ -159,6 +161,7 @@ export class WindowManager {
 
     win.on('closed', () => {
       this.floatingBar = null;
+      this.barHasHintSpace = false;
     });
 
     void win.loadURL(this.buildRouteUrl('floating-bar'));
@@ -166,14 +169,33 @@ export class WindowManager {
     return win;
   }
 
-  showFloatingBar(): void {
+  setFloatingBarHintExpanded(expanded: boolean): void {
+    const win = this.floatingBar;
+    if (!win || win.isDestroyed() || this.barHasHintSpace === expanded) return;
+    const [x, y] = win.getPosition();
+    const width = 424;
+    const nextHeight = expanded ? 92 : 56;
+    const nextY = expanded ? Math.max(0, y - 36) : y + 36;
+    this.barHasHintSpace = expanded;
+    win.setBounds({ x, y: nextY, width, height: nextHeight });
+  }
+
+  showFloatingBar(withHint = false): void {
     const win = this.ensureFloatingBar();
     win.setContentProtection(true);
     win.setAlwaysOnTop(true, 'screen-saver');
-    if (win.webContents.isLoading()) {
-      win.once('ready-to-show', () => win.showInactive());
-    } else {
+    this.setFloatingBarHintExpanded(withHint);
+
+    const deliverShow = () => {
+      if (win.isDestroyed()) return;
+      win.webContents.send(IPC.FLOATING_BAR_HINT_STATE, withHint);
       win.showInactive();
+    };
+
+    if (win.webContents.isLoading()) {
+      win.once('ready-to-show', deliverShow);
+    } else {
+      deliverShow();
     }
   }
 
@@ -183,12 +205,12 @@ export class WindowManager {
     }
   }
 
-  toggleFloatingBar(): boolean {
+  toggleFloatingBar(withHint = false): boolean {
     if (this.floatingBar && !this.floatingBar.isDestroyed() && this.floatingBar.isVisible()) {
       this.floatingBar.hide();
       return false;
     }
-    this.showFloatingBar();
+    this.showFloatingBar(withHint);
     return true;
   }
 

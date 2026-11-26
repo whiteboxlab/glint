@@ -27,6 +27,9 @@ export interface GlintBridge {
   floatingBarHide: () => Promise<void>;
   floatingBarToggle: () => Promise<boolean>;
   floatingBarMove: (dx: number, dy: number) => void;
+  floatingBarMinimizeToTray: () => Promise<boolean>;
+  dismissFloatingBarHint: () => Promise<boolean>;
+  onFloatingBarHintState: (listener: (show: boolean) => void) => () => void;
 
   getConfig: () => Promise<AppConfig>;
   updateConfig: (patch: Partial<AppConfig>) => Promise<AppConfig>;
@@ -86,6 +89,13 @@ const api: GlintBridge = {
   floatingBarHide: () => ipcRenderer.invoke(IPC.FLOATING_BAR_HIDE),
   floatingBarToggle: () => ipcRenderer.invoke(IPC.FLOATING_BAR_TOGGLE),
   floatingBarMove: (dx, dy) => ipcRenderer.send(IPC.FLOATING_BAR_MOVE, { dx, dy }),
+  floatingBarMinimizeToTray: () => ipcRenderer.invoke(IPC.FLOATING_BAR_MINIMIZE_TO_TRAY),
+  dismissFloatingBarHint: () => ipcRenderer.invoke(IPC.FLOATING_BAR_HINT_DISMISS),
+  onFloatingBarHintState: (listener) => {
+    const handler = (_e: Electron.IpcRendererEvent, show: boolean) => listener(show);
+    ipcRenderer.on(IPC.FLOATING_BAR_HINT_STATE, handler);
+    return () => ipcRenderer.removeListener(IPC.FLOATING_BAR_HINT_STATE, handler);
+  },
 
   getConfig: () => ipcRenderer.invoke(IPC.CONFIG_GET),
   updateConfig: (patch) => ipcRenderer.invoke(IPC.CONFIG_UPDATE, patch),
