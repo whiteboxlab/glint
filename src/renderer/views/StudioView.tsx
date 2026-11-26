@@ -27,7 +27,6 @@ export interface AudioCheckStatus {
   mic: AudioChannelCheckState;
 }
 import {
-  IconAlert,
   IconAppWindow,
   IconCrop,
   IconFolder,
@@ -143,19 +142,38 @@ export const StudioView: React.FC<StudioViewProps> = ({
     active: boolean,
     check: AudioChannelCheckState,
     isSystemChannel: boolean
-  ): { text: string; cls: string } => {
+  ): { text: string; cls: string; tip?: string } => {
     if (!active) return { text: '关闭', cls: '' };
     if (check === 'testing') return { text: '测试音中', cls: 'warn' };
     if (check === 'listening') return { text: '请说句话', cls: 'warn' };
     if (check === 'ok') return { text: '已收音', cls: 'ok' };
     if (check === 'fail') {
       if (isSystemChannel && audioEndpoint.effectivelySilent) {
-        return { text: audioEndpoint.muted ? '系统静音' : '音量 0%', cls: 'fail' };
+        return {
+          text: audioEndpoint.muted ? '系统静音' : '音量 0%',
+          cls: 'fail',
+          tip: audioEndpoint.muted
+            ? '电脑扬声器已静音，恢复音量后即可收录电脑声音'
+            : '电脑系统音量为 0%，调高音量后即可收录电脑声音'
+        };
       }
       return { text: '未收音', cls: 'fail' };
     }
     if (isSystemChannel && audioEndpoint.effectivelySilent) {
-      return { text: audioEndpoint.muted ? '系统静音' : '音量 0%', cls: 'warn' };
+      return {
+        text: audioEndpoint.muted ? '系统静音' : '音量 0%',
+        cls: 'warn',
+        tip: audioEndpoint.muted
+          ? '电脑扬声器已静音，恢复音量后即可收录电脑声音'
+          : '电脑系统音量为 0%，调高音量后即可收录电脑声音'
+      };
+    }
+    if (isSystemChannel && audioEndpoint.splitDevice) {
+      return {
+        text: '输出分流',
+        cls: 'warn',
+        tip: `通话输出（${audioEndpoint.commName || '通信设备'}）与默认输出（${audioEndpoint.consoleName || '默认设备'}）不同，会议软件建议设为一致`
+      };
     }
     if (db <= -53) return { text: '无声', cls: '' };
     return { text: `${Math.round(db)} dB`, cls: '' };
@@ -227,27 +245,6 @@ export const StudioView: React.FC<StudioViewProps> = ({
             <span className="source-chip-label">{sourceChipText}</span>
           </button>
         </div>
-
-        {config.systemAudio && audioEndpoint.effectivelySilent && (
-          <div className="warn-banner" role="alert">
-            <IconAlert size={16} />
-            <span>
-              {audioEndpoint.muted
-                ? '当前系统扬声器已静音，电脑声音无法录进视频（恢复音量后即自动收录）'
-                : '当前系统音量为 0%，电脑声音无法录进视频（调高系统音量后即自动收录）'}
-            </span>
-          </div>
-        )}
-
-        {config.systemAudio && !audioEndpoint.effectivelySilent && audioEndpoint.splitDevice && (
-          <div className="warn-banner" role="alert">
-            <IconAlert size={16} />
-            <span>
-              检测到通话输出（{audioEndpoint.commName || '通信设备'}）与默认输出（
-              {audioEndpoint.consoleName || '默认设备'}）不一致，会议软件扬声器请保持一致以免漏录
-            </span>
-          </div>
-        )}
 
         <div className="preview-card">
           <div className="preview-frame-wrap">
@@ -358,9 +355,17 @@ export const StudioView: React.FC<StudioViewProps> = ({
                   <span>系统声音</span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span className={`audio-db-label tabular-nums ${sysReadout.cls}`}>
-                    {sysReadout.text}
-                  </span>
+                  {sysReadout.tip ? (
+                    <Tooltip label={sysReadout.tip}>
+                      <span className={`audio-db-label tabular-nums ${sysReadout.cls}`} style={{ cursor: 'help' }}>
+                        {sysReadout.text}
+                      </span>
+                    </Tooltip>
+                  ) : (
+                    <span className={`audio-db-label tabular-nums ${sysReadout.cls}`}>
+                      {sysReadout.text}
+                    </span>
+                  )}
                   <button
                     type="button"
                     role="switch"

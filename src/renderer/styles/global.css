@@ -494,20 +494,6 @@ textarea {
   color: var(--text-primary);
 }
 
-/* Warning Banner (System Master Muted) */
-.warn-banner {
-  padding: 9px 12px;
-  border-radius: var(--radius-md);
-  background: var(--status-warn-bg);
-  border: 1px solid var(--status-warn-border);
-  color: var(--status-warn);
-  font-size: 13px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
 /* Right Control Panel (Single Unified White Surface, Divided by 1px Lines) */
 .control-deck {
   min-height: 0;
@@ -939,16 +925,16 @@ textarea {
 .glint-tooltip {
   position: fixed;
   z-index: 9999;
-  padding: 5px 9px;
+  padding: 6px 10px;
   border-radius: var(--radius-sm);
   background: var(--tooltip-bg);
   color: var(--tooltip-fg);
   font-size: 12px;
   font-weight: 500;
-  line-height: 1.35;
+  line-height: 1.45;
   pointer-events: none;
   max-width: 260px;
-  white-space: nowrap;
+  white-space: normal;
   animation: tooltip-in 0.12s ease-out;
 }
 
