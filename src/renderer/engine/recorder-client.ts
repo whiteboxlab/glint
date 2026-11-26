@@ -8,16 +8,16 @@ export interface SelectedFormat {
 }
 
 export function pickBestRecorderFormat(hasAudio: boolean): SelectedFormat {
+  // Prefer WebM carrying H.264: streaming-safe across pause/resume (no missing moov atom)
+  // while still enabling zero-reencode `-c:v copy` fast remux into standard fast-start MP4.
   const candidates: SelectedFormat[] = hasAudio
     ? [
-        { mimeType: 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', containerExt: 'mp4', videoCodec: 'h264' },
         { mimeType: 'video/webm;codecs=h264,opus', containerExt: 'webm', videoCodec: 'h264' },
         { mimeType: 'video/webm;codecs=vp9,opus', containerExt: 'webm', videoCodec: 'vp9' },
         { mimeType: 'video/webm;codecs=vp8,opus', containerExt: 'webm', videoCodec: 'vp8' },
         { mimeType: 'video/webm', containerExt: 'webm', videoCodec: 'unknown' }
       ]
     : [
-        { mimeType: 'video/mp4;codecs=avc1.42E01E', containerExt: 'mp4', videoCodec: 'h264' },
         { mimeType: 'video/webm;codecs=h264', containerExt: 'webm', videoCodec: 'h264' },
         { mimeType: 'video/webm;codecs=vp9', containerExt: 'webm', videoCodec: 'vp9' },
         { mimeType: 'video/webm;codecs=vp8', containerExt: 'webm', videoCodec: 'vp8' },
@@ -154,11 +154,6 @@ export class RecorderClient {
           },
           { once: true }
         );
-        try {
-          recorder.requestData();
-        } catch {
-          // ignore
-        }
         recorder.stop();
       });
     }

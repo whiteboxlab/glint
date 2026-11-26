@@ -58,7 +58,7 @@ export const SelftestView: React.FC = () => {
         const muted = await bridge.getSystemAudioMuted();
         push('system-mute-query', true, `systemMasterMuted=${muted}`);
 
-        // 4. Desktop loopback capture + live test tone RMS check
+        // 4. Desktop loopback capture + live 440Hz WebAudio test tone RMS check
         const captured = await acquireDesktopStream({
           sourceId: primaryScreen.id,
           withSystemAudio: true,
@@ -68,16 +68,25 @@ export const SelftestView: React.FC = () => {
         const sysTrack = desktopStream.getAudioTracks()[0] ?? null;
         mixer.setSystemAudioTrack(sysTrack, true);
 
-        await bridge.selftestPlayTone(5);
+        // Emit a brief, gentle 440Hz tone to system output so OS loopback captures real audio
+        const toneCtx = new AudioContext();
+        const osc = toneCtx.createOscillator();
+        const gain = toneCtx.createGain();
+        osc.frequency.value = 440;
+        gain.gain.value = 0.08;
+        osc.connect(gain);
+        gain.connect(toneCtx.destination);
+        osc.start();
+
         let peakSystemDb = -54;
-        for (let i = 0; i < 20; i++) {
+        for (let i = 0; i < 16; i++) {
           await sleep(100);
           const lvl = mixer.sampleLevels();
           if (lvl.systemDb > peakSystemDb) peakSystemDb = lvl.systemDb;
         }
         push(
           'loopback-audio-capture',
-          captured.hasSystemAudio,
+          captured.hasSystemAudio && (muted || peakSystemDb > -45),
           `method=${captured.method} peakDb=${peakSystemDb.toFixed(1)}dB (muted=${muted})`
         );
 
@@ -93,12 +102,18 @@ export const SelftestView: React.FC = () => {
           fps: 30,
           hasAudio: Boolean(mixedAudio)
         });
-        await sleep(1600);
+        await sleep(1500);
         recorder.pause();
-        await sleep(500);
+        await sleep(450);
         recorder.resume();
         await sleep(1400);
-        await bridge.selftestStopTone();
+
+        try {
+          osc.stop();
+          await toneCtx.close();
+        } catch {
+          // ignore
+        }
 
         const saveFull = await recorder.stopAndSave('selftest-full.mp4');
         if (saveFull.filePath) savedFiles.push(saveFull.filePath);

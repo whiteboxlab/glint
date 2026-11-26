@@ -7,12 +7,6 @@ interface TrackProcessorConstructor {
   };
 }
 
-interface TrackGeneratorConstructor {
-  new (init: { kind: 'video' }): MediaStreamTrack & {
-    writable: WritableStream<VideoFrame>;
-  };
-}
-
 export interface VideoPipelineHandle {
   stream: MediaStream;
   outputWidth: number;
@@ -37,8 +31,10 @@ export function mapRegionToFramePixels(
   frameWidth: number,
   frameHeight: number
 ): { x: number; y: number; width: number; height: number } {
-  const ratioX = region.displayWidth > 0 ? frameWidth / region.displayWidth : region.scaleFactor || 1;
-  const ratioY = region.displayHeight > 0 ? frameHeight / region.displayHeight : region.scaleFactor || 1;
+  const ratioX =
+    region.displayWidth > 0 ? frameWidth / region.displayWidth : region.scaleFactor || 1;
+  const ratioY =
+    region.displayHeight > 0 ? frameHeight / region.displayHeight : region.scaleFactor || 1;
 
   return clampCropRect(
     {
@@ -54,8 +50,8 @@ export function mapRegionToFramePixels(
 
 /**
  * Builds a real-time video pipeline that crops to RegionRect and/or scales to ResolutionPreset.
- * Driven by WebCodecs MediaStreamTrackProcessor so frames keep flowing smoothly at 60fps even when
- * the main window is hidden behind the Floating Bar (where requestAnimationFrame would stall).
+ * Pulls frames directly from MediaStreamTrackProcessor (immune to hidden-window rAF throttling)
+ * and renders into an HTMLCanvasElement stream (100% compatible with Chromium MediaRecorder H.264/VP9/VP8).
  */
 export function createVideoPipeline(options: VideoPipelineOptions): VideoPipelineHandle {
   const { sourceTrack, region, resolution, fps } = options;
@@ -79,28 +75,23 @@ export function createVideoPipeline(options: VideoPipelineOptions): VideoPipelin
     };
   }
 
-  const win = window as unknown as {
-    MediaStreamTrackProcessor?: TrackProcessorConstructor;
-    MediaStreamTrackGenerator?: TrackGeneratorConstructor;
+  const canvas = document.createElement('canvas');
+  canvas.width = target.width;
+  canvas.height = target.height;
+  const ctx = canvas.getContext('2d', { alpha: false, desynchronized: true });
+  const outStream = canvas.captureStream(fps);
+  const outTrack = outStream.getVideoTracks()[0] as MediaStreamTrack & {
+    requestFrame?: () => void;
   };
 
-  if (win.MediaStreamTrackProcessor && win.MediaStreamTrackGenerator) {
+  const win = window as unknown as {
+    MediaStreamTrackProcessor?: TrackProcessorConstructor;
+  };
+
+  if (win.MediaStreamTrackProcessor && ctx) {
     const processor = new win.MediaStreamTrackProcessor({ track: sourceTrack });
-    const generator = new win.MediaStreamTrackGenerator({ kind: 'video' });
     const reader = processor.readable.getReader();
-    const writer = generator.writable.getWriter();
-
     let stopped = false;
-    let offscreen: OffscreenCanvas | null = null;
-    let ctx: OffscreenCanvasRenderingContext2D | null = null;
-
-    const ensureCanvas = (w: number, h: number) => {
-      if (!offscreen || offscreen.width !== w || offscreen.height !== h) {
-        offscreen = new OffscreenCanvas(w, h);
-        ctx = offscreen.getContext('2d', { alpha: false, desynchronized: true });
-      }
-      return { offscreen, ctx };
-    };
 
     const pump = async () => {
       try {
@@ -112,67 +103,37 @@ export function createVideoPipeline(options: VideoPipelineOptions): VideoPipelin
             break;
           }
 
-          const fw = frame.displayWidth || frame.codedWidth;
-          const fh = frame.displayHeight || frame.codedHeight;
+          const fw = frame.displayWidth || frame.codedWidth || rawW;
+          const fh = frame.displayHeight || frame.codedHeight || rawH;
           const crop = region
             ? mapRegionToFramePixels(region, fw, fh)
             : { x: 0, y: 0, width: alignEven(fw, 2), height: alignEven(fh, 2) };
           const outDim = computeTargetDimensions(crop.width, crop.height, resolution);
 
-          // Fast GPU visibleRect crop when no scaling is needed
-          if (!outDim.scaled && region) {
-            try {
-              const cropped = new VideoFrame(frame, {
-                visibleRect: {
-                  x: alignEven(crop.x, 0),
-                  y: alignEven(crop.y, 0),
-                  width: outDim.width,
-                  height: outDim.height
-                },
-                timestamp: frame.timestamp,
-                duration: frame.duration ?? undefined
-              });
-              frame.close();
-              await writer.write(cropped);
-              continue;
-            } catch {
-              // Fall through to OffscreenCanvas if frame format disallows odd visibleRect
-            }
+          if (canvas.width !== outDim.width || canvas.height !== outDim.height) {
+            canvas.width = outDim.width;
+            canvas.height = outDim.height;
           }
 
-          const { offscreen: canvas, ctx: context } = ensureCanvas(outDim.width, outDim.height);
-          if (context && canvas) {
-            context.drawImage(
-              frame,
-              crop.x,
-              crop.y,
-              crop.width,
-              crop.height,
-              0,
-              0,
-              outDim.width,
-              outDim.height
-            );
-            const transformed = new VideoFrame(canvas, {
-              timestamp: frame.timestamp,
-              duration: frame.duration ?? undefined
-            });
-            frame.close();
-            await writer.write(transformed);
-          } else {
-            frame.close();
-          }
+          ctx.drawImage(
+            frame,
+            crop.x,
+            crop.y,
+            crop.width,
+            crop.height,
+            0,
+            0,
+            canvas.width,
+            canvas.height
+          );
+          frame.close();
+          outTrack?.requestFrame?.();
         }
       } catch {
-        // Stream ended or cancelled cleanly
+        // Stream ended cleanly
       } finally {
         try {
           reader.releaseLock();
-        } catch {
-          // ignore
-        }
-        try {
-          await writer.close();
         } catch {
           // ignore
         }
@@ -182,35 +143,32 @@ export function createVideoPipeline(options: VideoPipelineOptions): VideoPipelin
     void pump();
 
     return {
-      stream: new MediaStream([generator]),
+      stream: outStream,
       outputWidth: target.width,
       outputHeight: target.height,
       usesTransform: true,
       dispose: () => {
         stopped = true;
         void reader.cancel().catch(() => undefined);
-        try {
-          generator.stop();
-        } catch {
-          // ignore
+        for (const t of outStream.getTracks()) {
+          try {
+            t.stop();
+          } catch {
+            // ignore
+          }
         }
       }
     };
   }
 
-  // Fallback path: hidden <video> + <canvas> + interval ticker
+  // Fallback path: hidden <video> + interval ticker
   const video = document.createElement('video');
   video.muted = true;
   video.playsInline = true;
   video.srcObject = new MediaStream([sourceTrack]);
   void video.play().catch(() => undefined);
 
-  const canvas = document.createElement('canvas');
-  canvas.width = target.width;
-  canvas.height = target.height;
-  const ctx = canvas.getContext('2d', { alpha: false });
-
-  const intervalMs = Math.max(12, Math.round(1000 / fps));
+  const intervalMs = Math.max(16, Math.round(1000 / fps));
   const timer = window.setInterval(() => {
     if (!ctx || video.readyState < 2) return;
     const vw = video.videoWidth || rawW;
@@ -219,9 +177,9 @@ export function createVideoPipeline(options: VideoPipelineOptions): VideoPipelin
       ? mapRegionToFramePixels(region, vw, vh)
       : { x: 0, y: 0, width: vw, height: vh };
     ctx.drawImage(video, crop.x, crop.y, crop.width, crop.height, 0, 0, canvas.width, canvas.height);
+    outTrack?.requestFrame?.();
   }, intervalMs);
 
-  const outStream = canvas.captureStream(fps);
   return {
     stream: outStream,
     outputWidth: target.width,
