@@ -152,56 +152,57 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
             </div>
 
             <div className="player-actions">
-              <div style={{ minWidth: 0, flex: 1 }}>
+              <div className="player-header-row">
                 <div
                   style={{
                     fontSize: 15,
                     fontWeight: 600,
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap'
+                    whiteSpace: 'nowrap',
+                    minWidth: 0,
+                    flex: 1
                   }}
                 >
                   {activeItem.filename}
                 </div>
-                <div
-                  className="tabular-nums"
-                  style={{ display: 'flex', gap: 14, fontSize: 13, color: 'var(--text-muted)', marginTop: 3 }}
-                >
-                  {activeItem.width > 0 && (
-                    <span>
-                      {activeItem.width} × {activeItem.height}
-                    </span>
-                  )}
-                  <span>{formatDurationSec(activeItem.durationSec)}</span>
-                  <span>{formatBytes(activeItem.sizeBytes)}</span>
+
+                <div className="player-btn-group">
+                  <button type="button" className="soft-btn" onClick={() => onReveal(activeItem.filePath)}>
+                    <IconFolder size={14} />
+                    <span>定位文件</span>
+                  </button>
+                  <button type="button" className="soft-btn" onClick={() => onCopyPath(activeItem.filePath)}>
+                    <IconCopy size={14} />
+                    <span>复制路径</span>
+                  </button>
+                  <button type="button" className="soft-btn" onClick={() => setRenameTarget(activeItem)}>
+                    <IconEdit size={14} />
+                    <span>重命名</span>
+                  </button>
+                  <Tooltip label="移入回收站">
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      aria-label="将录像移入回收站"
+                      style={{ color: 'var(--accent-record-text)' }}
+                      onClick={() => setTrashTarget(activeItem)}
+                    >
+                      <IconTrash size={15} />
+                    </button>
+                  </Tooltip>
                 </div>
               </div>
 
-              <div className="player-btn-group">
-                <button type="button" className="soft-btn" onClick={() => onReveal(activeItem.filePath)}>
-                  <IconFolder size={14} />
-                  <span>定位文件</span>
-                </button>
-                <button type="button" className="soft-btn" onClick={() => onCopyPath(activeItem.filePath)}>
-                  <IconCopy size={14} />
-                  <span>复制路径</span>
-                </button>
-                <button type="button" className="soft-btn" onClick={() => setRenameTarget(activeItem)}>
-                  <IconEdit size={14} />
-                  <span>重命名</span>
-                </button>
-                <Tooltip label="移入回收站">
-                  <button
-                    type="button"
-                    className="icon-btn"
-                    aria-label="将录像移入回收站"
-                    style={{ color: 'var(--accent-record-text)' }}
-                    onClick={() => setTrashTarget(activeItem)}
-                  >
-                    <IconTrash size={15} />
-                  </button>
-                </Tooltip>
+              <div className="player-meta-row tabular-nums">
+                {activeItem.width > 0 && (
+                  <span>
+                    {activeItem.width} × {activeItem.height}
+                  </span>
+                )}
+                <span>{formatDurationSec(activeItem.durationSec)}</span>
+                <span>{formatBytes(activeItem.sizeBytes)}</span>
+                <span>{formatShortDateTime(activeItem.createdAt)}</span>
               </div>
             </div>
           </>

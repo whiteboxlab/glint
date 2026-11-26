@@ -25,7 +25,6 @@ import { SourcePicker } from './components/SourcePicker';
 import { CountdownOverlay } from './components/CountdownOverlay';
 import { ConfirmDialog } from './components/Dialog';
 import { ToastStack, type ToastMessage } from './components/Toast';
-import { Tooltip } from './components/Tooltip';
 import {
   IconFilmLibrary,
   IconMoon,
@@ -921,18 +920,16 @@ const MainApp: React.FC = () => {
           </div>
 
           <div className="sidebar-footer">
-            <Tooltip label={config.theme === 'light' ? '切换深色外观' : '切换浅色外观'}>
-              <button
-                type="button"
-                className="sidebar-util-btn"
-                onClick={() =>
-                  void updateConfig({ theme: config.theme === 'light' ? 'dark' : 'light' })
-                }
-              >
-                {config.theme === 'light' ? <IconMoon size={15} /> : <IconSun size={15} />}
-                <span>{config.theme === 'light' ? '深色外观' : '浅色外观'}</span>
-              </button>
-            </Tooltip>
+            <button
+              type="button"
+              className="sidebar-util-btn"
+              onClick={() =>
+                void updateConfig({ theme: config.theme === 'light' ? 'dark' : 'light' })
+              }
+            >
+              {config.theme === 'light' ? <IconMoon size={15} /> : <IconSun size={15} />}
+              <span>{config.theme === 'light' ? '深色外观' : '浅色外观'}</span>
+            </button>
           </div>
         </nav>
 

@@ -452,6 +452,30 @@ export const StudioView: React.FC<StudioViewProps> = ({
               </button>
             </div>
           </div>
+
+          {/* Quick Behavior & Hotkey Hint */}
+          <div className="deck-section" style={{ marginTop: 'auto' }}>
+            <div className="param-row">
+              <span className="param-label">开录自动收起悬浮条</span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={config.autoHideMainWindow}
+                aria-label="开录自动收起悬浮条"
+                disabled={isBusy}
+                className={`toggle${config.autoHideMainWindow ? ' on' : ''}`}
+                onClick={() => onUpdateConfig({ autoHideMainWindow: !config.autoHideMainWindow })}
+              >
+                <span className="toggle-thumb" />
+              </button>
+            </div>
+            <div className="param-row">
+              <span className="param-label">开始 / 停止快捷键</span>
+              <span className="tabular-nums" style={{ fontSize: 12, fontWeight: 500, color: 'var(--text-primary)' }}>
+                {formatAccelerator(config.hotkeys.toggleRecord)}
+              </span>
+            </div>
+          </div>
         </div>
 
         {/* Primary Recording CTA */}

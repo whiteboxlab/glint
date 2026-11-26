@@ -89,9 +89,9 @@ export const Tooltip: React.FC<TooltipProps> = ({ label, children, side = 'top' 
           hide();
           childProps.onMouseDown?.(e);
         },
-        onFocus: (e: React.FocusEvent<HTMLElement>) => {
-          show();
-          childProps.onFocus?.(e);
+        onClick: (e: React.MouseEvent<HTMLElement>) => {
+          hide();
+          childProps.onClick?.(e);
         },
         onBlur: (e: React.FocusEvent<HTMLElement>) => {
           hide();

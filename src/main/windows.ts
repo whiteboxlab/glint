@@ -103,7 +103,7 @@ export class WindowManager {
     }
 
     const primary = screen.getPrimaryDisplay().workArea;
-    const width = 468;
+    const width = 384;
     const height = 56;
     const defaultX = Math.round(primary.x + (primary.width - width) / 2);
     const defaultY = Math.round(primary.y + primary.height - height - 22);

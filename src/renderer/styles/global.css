@@ -364,12 +364,12 @@ textarea {
 
 .preview-viewport {
   position: relative;
+  width: 100%;
   max-width: 100%;
   max-height: 100%;
-  width: auto;
-  height: 100%;
   border-radius: var(--radius-md);
   background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
   overflow: hidden;
   display: flex;
   align-items: center;
@@ -1034,6 +1034,7 @@ textarea {
   width: 100%;
   aspect-ratio: 16 / 9;
   border-radius: 6px;
+  border: 1px solid var(--border-subtle);
   object-fit: cover;
   background: var(--bg-subtle);
   display: block;
@@ -1060,7 +1061,7 @@ textarea {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 340px minmax(0, 1fr);
+  grid-template-columns: 312px minmax(0, 1fr);
   gap: 16px;
   padding: 16px;
 }
@@ -1186,16 +1187,34 @@ textarea {
 
 .player-actions {
   display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.player-header-row {
+  display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  flex-wrap: wrap;
+}
+
+.player-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.player-meta-row span {
+  white-space: nowrap;
 }
 
 .player-btn-group {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
 }
 
 /* Settings View */
@@ -1364,9 +1383,9 @@ textarea {
 }
 
 .floating-pill {
-  width: 100%;
+  width: fit-content;
   height: 46px;
-  padding: 0 10px 0 12px;
+  padding: 0 10px 0 14px;
   border-radius: var(--radius-full);
   background: #16171a;
   color: #f4f4f6;

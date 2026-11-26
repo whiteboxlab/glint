@@ -10,14 +10,14 @@ import {
 } from '../components/Icons';
 
 const INITIAL_STATE: SessionSyncState = {
-  state: 'idle',
-  elapsedMs: 0,
+  state: typeof window !== 'undefined' && !window.glint ? 'recording' : 'idle',
+  elapsedMs: typeof window !== 'undefined' && !window.glint ? 88_000 : 0,
   countdownLeft: 0,
   systemAudio: true,
-  micAudio: false,
+  micAudio: typeof window !== 'undefined' && !window.glint,
   systemMasterMuted: false,
-  systemLevel: 0,
-  micLevel: 0,
+  systemLevel: typeof window !== 'undefined' && !window.glint ? 0.68 : 0,
+  micLevel: typeof window !== 'undefined' && !window.glint ? 0.42 : 0,
   saveProgress: 0,
   savePhase: ''
 };
