@@ -177,6 +177,12 @@ export class AudioMixerEngine {
     return Boolean(this.systemNodes || this.micNodes);
   }
 
+  ensureResumed(): void {
+    if (this.ctx && this.ctx.state === 'suspended') {
+      void this.ctx.resume().catch(() => undefined);
+    }
+  }
+
   private sampleRmsDb(nodes: ChannelNodes | null, active: boolean): number {
     if (!nodes || !active) return AUDIO_METER_FLOOR_DB;
     nodes.analyser.getFloatTimeDomainData(nodes.buffer);

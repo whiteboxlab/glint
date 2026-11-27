@@ -61,6 +61,7 @@ export const IPC = {
   HOTKEY_STATUS_GET: 'hotkey:status-get',
   HOTKEY_STATUS_EVENT: 'hotkey:status-event',
   REGION_SELECTED_EVENT: 'region:selected-event',
+  SYSTEM_CAPTURE_RECOVER: 'system:capture-recover',
   SELFTEST_PLAY_TONE: 'selftest:play-tone',
   SELFTEST_STOP_TONE: 'selftest:stop-tone',
   SELFTEST_REPORT: 'selftest:report'

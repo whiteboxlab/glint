@@ -72,6 +72,7 @@ export interface GlintBridge {
   getHotkeyStatus: () => Promise<HotkeyRegisterResult>;
   onHotkeyStatus: (listener: (result: HotkeyRegisterResult) => void) => () => void;
   onRegionSelected: (listener: (rect: RegionRect | null) => void) => () => void;
+  onCaptureRecover: (listener: (reason: string) => void) => () => void;
 
   // Selftest helpers
   selftestPlayTone: (durationSec?: number) => Promise<boolean>;
@@ -172,6 +173,11 @@ const api: GlintBridge = {
     const handler = (_e: Electron.IpcRendererEvent, rect: RegionRect | null) => listener(rect);
     ipcRenderer.on(IPC.REGION_SELECTED_EVENT, handler);
     return () => ipcRenderer.removeListener(IPC.REGION_SELECTED_EVENT, handler);
+  },
+  onCaptureRecover: (listener) => {
+    const handler = (_e: Electron.IpcRendererEvent, reason: string) => listener(reason);
+    ipcRenderer.on(IPC.SYSTEM_CAPTURE_RECOVER, handler);
+    return () => ipcRenderer.removeListener(IPC.SYSTEM_CAPTURE_RECOVER, handler);
   },
 
   selftestPlayTone: (durationSec) => ipcRenderer.invoke(IPC.SELFTEST_PLAY_TONE, durationSec),

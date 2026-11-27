@@ -2,7 +2,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { Readable } from 'stream';
-import { app, protocol } from 'electron';
+import { app, powerMonitor, protocol, screen } from 'electron';
 import { ConfigStore } from './store';
 import { ChunkRecorder } from './recorder';
 import { DisplayManager } from './display';
@@ -177,6 +177,24 @@ app.whenReady().then(() => {
         windows?.ensureFloatingBar();
       }, 450);
     });
+
+    // Auto-recover desktop capture after OS hibernate/sleep resume, screen unlock, or display reset
+    let recoverTimer: NodeJS.Timeout | null = null;
+    const scheduleCaptureRecovery = (reason: string) => {
+      if (recoverTimer) clearTimeout(recoverTimer);
+      recoverTimer = setTimeout(() => {
+        recoverTimer = null;
+        if (windows?.mainWindow && !windows.mainWindow.isDestroyed()) {
+          windows.mainWindow.webContents.send(IPC.SYSTEM_CAPTURE_RECOVER, reason);
+        }
+      }, 650);
+    };
+
+    powerMonitor.on('resume', () => scheduleCaptureRecovery('resume'));
+    powerMonitor.on('unlock-screen', () => scheduleCaptureRecovery('unlock-screen'));
+    screen.on('display-added', () => scheduleCaptureRecovery('display-added'));
+    screen.on('display-removed', () => scheduleCaptureRecovery('display-removed'));
+    screen.on('display-metrics-changed', () => scheduleCaptureRecovery('display-metrics-changed'));
 
     applyHotkeys();
     tray.init(iconPath, {

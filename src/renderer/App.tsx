@@ -177,6 +177,7 @@ const MainApp: React.FC = () => {
     isBrowserDemo ? { w: 2560, h: 1440 } : { w: 0, h: 0 }
   );
   const [previewError, setPreviewError] = useState<string | null>(null);
+  const [reconnectNonce, setReconnectNonce] = useState(0);
 
   // Audio & Metering
   const [micDevices, setMicDevices] = useState<AudioDeviceOption[]>([
@@ -491,7 +492,8 @@ const MainApp: React.FC = () => {
     configReady,
     isBrowserDemo,
     selectedSource?.id,
-    config.fps
+    config.fps,
+    reconnectNonce
   ]);
 
   // Re-wire crop/scale pipeline when region or resolution changes (no need to re-request desktop stream!)
@@ -1096,6 +1098,44 @@ const MainApp: React.FC = () => {
       setIsMaximized(maximized);
     });
 
+    const unsubRecover = window.glint.onCaptureRecover(async () => {
+      mixerRef.current.ensureResumed();
+      const st = stateRef.current;
+      if (st.recordingState !== 'idle') return;
+
+      // Refresh live screen/window list and reconnect stale DXGI/WGC stream after hibernate/unlock
+      const list = await refreshSources(st.captureMode === 'window' ? 'window' : 'screen');
+      const cur = st.selectedSource;
+      if (cur && list.some((s) => s.id === cur.id)) {
+        setReconnectNonce((n) => n + 1);
+      } else {
+        const fallback = list.find((s) => s.kind === 'screen') || list[0] || null;
+        if (fallback) {
+          setSelectedSource(fallback);
+          setReconnectNonce((n) => n + 1);
+        }
+      }
+
+      // Also restore microphone track if Windows closed the audio device during hibernate
+      if (st.config.micAudio) {
+        const micTrack = micStreamRef.current?.getAudioTracks()[0];
+        if (!micTrack || micTrack.readyState !== 'live') {
+          stopMediaStream(micStreamRef.current);
+          micStreamRef.current = null;
+          try {
+            const freshMic = await acquireMicrophoneStream({
+              deviceId: st.config.micDeviceId,
+              noiseSuppression: st.config.micNoiseSuppression
+            });
+            micStreamRef.current = freshMic;
+            mixerRef.current.setMicrophoneTrack(freshMic.getAudioTracks()[0] ?? null, true);
+          } catch {
+            // ignore if mic unplugged
+          }
+        }
+      }
+    });
+
     const unsubHotkey = window.glint.onHotkeyStatus((res) => {
       setHotkeyStatus(res);
       if (!res.ok && res.failed.length > 0) {
@@ -1149,6 +1189,7 @@ const MainApp: React.FC = () => {
     return () => {
       unsubProgress();
       unsubMax();
+      unsubRecover();
       unsubHotkey();
       unsubRegion();
       unsubAction();
@@ -1362,6 +1403,7 @@ const MainApp: React.FC = () => {
         onSelect={(src) => {
           setSelectedSource(src);
           setCaptureMode(src.kind === 'window' ? 'window' : 'screen');
+          setReconnectNonce((n) => n + 1);
         }}
         onClose={() => setSourcePickerOpen(false)}
       />
