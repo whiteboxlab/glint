@@ -1,5 +1,6 @@
-import { Menu, Tray, nativeImage } from 'electron';
 import fs from 'fs';
+import path from 'path';
+import { Menu, Tray, nativeImage } from 'electron';
 import type { RecordingState } from '../shared/types';
 
 export interface TrayCallbacks {
@@ -22,8 +23,18 @@ export class TrayManager {
     this.normalIconPath = iconPath;
     this.callbacks = callbacks;
 
-    this.normalImage = this.loadTrayIcon(iconPath);
-    this.recordingImage = this.buildRecordingTrayIcon();
+    const assetsDir = path.dirname(iconPath);
+    const icoPath = path.join(assetsDir, 'icon.ico');
+    const recIcoPath = path.join(assetsDir, 'tray-recording.ico');
+
+    // Use native multi-size .ico on Windows so 100%/125%/150%/200% DPI renders razor-sharp
+    this.normalImage = this.loadBestTrayImage(
+      process.platform === 'win32' && fs.existsSync(icoPath) ? icoPath : iconPath
+    );
+    this.recordingImage =
+      process.platform === 'win32' && fs.existsSync(recIcoPath)
+        ? this.loadBestTrayImage(recIcoPath)
+        : this.normalImage;
 
     this.tray = new Tray(this.normalImage);
     this.tray.setToolTip('Glint 录屏（单击打开主窗口）');
@@ -47,9 +58,9 @@ export class TrayManager {
     this.state = state;
     if (this.tray) {
       const isLive = state === 'recording' || state === 'paused';
-      if (isLive && this.recordingImage) {
+      if (isLive && this.recordingImage && !this.recordingImage.isEmpty()) {
         this.tray.setImage(this.recordingImage);
-      } else if (this.normalImage) {
+      } else if (this.normalImage && !this.normalImage.isEmpty()) {
         this.tray.setImage(this.normalImage);
       }
 
@@ -64,21 +75,6 @@ export class TrayManager {
       this.tray.setToolTip(tip);
     }
     this.refreshMenu();
-  }
-
-  showSilentNotice(title: string, content: string): void {
-    if (!this.tray || process.platform !== 'win32') return;
-    try {
-      this.tray.displayBalloon({
-        title,
-        content,
-        iconType: 'none',
-        noSound: true,
-        respectQuietTime: true
-      });
-    } catch {
-      // ignore on platforms without balloon support
-    }
   }
 
   private refreshMenu(): void {
@@ -111,24 +107,18 @@ export class TrayManager {
     this.tray.setContextMenu(menu);
   }
 
-  private loadTrayIcon(iconPath: string): Electron.NativeImage {
-    if (iconPath && fs.existsSync(iconPath)) {
-      const img = nativeImage.createFromPath(iconPath);
+  private loadBestTrayImage(filePath: string): Electron.NativeImage {
+    if (filePath && fs.existsSync(filePath)) {
+      const img = nativeImage.createFromPath(filePath);
       if (!img.isEmpty()) {
-        return img.resize({ width: 16, height: 16 });
+        // Keep full multi-size ICO intact on Windows (never downsample to blurry 16x16)
+        if (filePath.toLowerCase().endsWith('.ico')) {
+          return img;
+        }
+        return img.resize({ width: 32, height: 32, quality: 'best' });
       }
     }
-    const fallbackSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 256 256"><rect x="16" y="16" width="224" height="224" rx="60" fill="#E11D48"/><path d="M186.5 134 A59 59 0 1 1 122 69.5" stroke="#FFFFFF" stroke-width="24" stroke-linecap="round" fill="none"/><circle cx="128" cy="128" r="22" fill="#FFFFFF"/><path d="M174 52 C175.8 70.5 185.5 80.2 204 82 C185.5 83.8 175.8 93.5 174 112 C172.2 93.5 162.5 83.8 144 82 C162.5 80.2 172.2 70.5 174 52 Z" fill="#FFFFFF"/></svg>`;
-    return nativeImage.createFromDataURL(
-      `data:image/svg+xml;base64,${Buffer.from(fallbackSvg).toString('base64')}`
-    );
-  }
-
-  private buildRecordingTrayIcon(): Electron.NativeImage {
-    const recSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#E11D48"/><circle cx="16" cy="16" r="6" fill="#FFFFFF"/></svg>`;
-    return nativeImage
-      .createFromDataURL(`data:image/svg+xml;base64,${Buffer.from(recSvg).toString('base64')}`)
-      .resize({ width: 16, height: 16 });
+    return nativeImage.createEmpty();
   }
 
   dispose(): void {

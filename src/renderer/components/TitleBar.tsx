@@ -1,7 +1,7 @@
 import React from 'react';
 import { formatDuration } from '../../shared/utils';
 import type { RecordingState } from '../../shared/types';
-import { GlintLogo, IconClose, IconMaximize, IconMinimize } from './Icons';
+import { GlintLogo, IconClose, IconMaximize, IconMinimize, IconUnmaximize } from './Icons';
 import { Tooltip } from './Tooltip';
 
 interface TitleBarProps {
@@ -44,14 +44,14 @@ export const TitleBar: React.FC<TitleBarProps> = ({
             <IconMinimize size={14} />
           </button>
         </Tooltip>
-        <Tooltip label={isMaximized ? '还原窗口' : '最大化'} side="bottom">
+        <Tooltip label={isMaximized ? '向下还原' : '最大化'} side="bottom">
           <button
             type="button"
             className="win-btn"
-            aria-label={isMaximized ? '还原窗口' : '最大化窗口'}
+            aria-label={isMaximized ? '向下还原窗口' : '最大化窗口'}
             onClick={onMaximizeToggle}
           >
-            <IconMaximize size={12} />
+            {isMaximized ? <IconUnmaximize size={13} /> : <IconMaximize size={12} />}
           </button>
         </Tooltip>
         <Tooltip label="关闭" side="bottom">

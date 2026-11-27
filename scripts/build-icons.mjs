@@ -100,7 +100,25 @@ function sampleIcon(u, v) {
   return col;
 }
 
-function renderRgba(size, supersample = 4) {
+function sampleRecordingTrayIcon(u, v) {
+  const x = u * 256;
+  const y = v * 256;
+  let col = [0, 0, 0, 0];
+  const d = Math.hypot(x - 128, y - 128);
+  // Crisp solid crimson circular badge with crisp white outer rim & recording core
+  if (d <= 116) {
+    col = [225, 29, 72, 1];
+  }
+  if (d >= 86 && d <= 104) {
+    col = blend(col, [255, 255, 255, 0.96]);
+  }
+  if (d <= 46) {
+    col = blend(col, [255, 255, 255, 1]);
+  }
+  return col;
+}
+
+function renderRgba(size, supersample = 4, sampler = sampleIcon) {
   const rgba = Buffer.alloc(size * size * 4);
   const invN = 1 / (supersample * supersample);
 
@@ -114,7 +132,7 @@ function renderRgba(size, supersample = 4) {
         for (let sx = 0; sx < supersample; sx++) {
           const u = (x + (sx + 0.5) / supersample) / size;
           const v = (y + (sy + 0.5) / supersample) / size;
-          const s = sampleIcon(u, v);
+          const s = sampler(u, v);
           r += s[0] * s[3];
           g += s[1] * s[3];
           b += s[2] * s[3];
@@ -209,12 +227,21 @@ function encodeIco(entries) {
 
 const sizes = [16, 24, 32, 48, 64, 128, 256];
 const rendered = sizes.map((size) => {
-  const rgba = renderRgba(size, size <= 48 ? 6 : 4);
+  const rgba = renderRgba(size, size <= 48 ? 6 : 4, sampleIcon);
+  return { size, png: encodePng(size, size, rgba) };
+});
+
+const traySizes = [16, 24, 32, 48, 64];
+const renderedRecTray = traySizes.map((size) => {
+  const rgba = renderRgba(size, 6, sampleRecordingTrayIcon);
   return { size, png: encodePng(size, size, rgba) };
 });
 
 const png256 = rendered.find((r) => r.size === 256).png;
 fs.writeFileSync(path.join(ASSETS_DIR, 'icon-256.png'), png256);
 fs.writeFileSync(path.join(ASSETS_DIR, 'icon.ico'), encodeIco(rendered));
+fs.writeFileSync(path.join(ASSETS_DIR, 'tray-recording.ico'), encodeIco(renderedRecTray));
 
-console.log(`Generated redesigned Glint assets/icon.svg, icon-256.png (${png256.length} B), and icon.ico (${sizes.length} sizes)`);
+console.log(
+  `Generated Glint assets/icon.svg, icon-256.png (${png256.length} B), icon.ico (${sizes.length} sizes), and tray-recording.ico (${traySizes.length} sizes)`
+);

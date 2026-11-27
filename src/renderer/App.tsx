@@ -1092,6 +1092,10 @@ const MainApp: React.FC = () => {
       setSavePhase(phase);
     });
 
+    const unsubMax = window.glint.onWindowMaximizedChange((maximized) => {
+      setIsMaximized(maximized);
+    });
+
     const unsubHotkey = window.glint.onHotkeyStatus((res) => {
       setHotkeyStatus(res);
       if (!res.ok && res.failed.length > 0) {
@@ -1144,6 +1148,7 @@ const MainApp: React.FC = () => {
 
     return () => {
       unsubProgress();
+      unsubMax();
       unsubHotkey();
       unsubRegion();
       unsubAction();

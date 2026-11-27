@@ -5,6 +5,7 @@ export const IPC = {
   WINDOW_MAXIMIZE_TOGGLE: 'window:maximize-toggle',
   WINDOW_CLOSE: 'window:close',
   WINDOW_IS_MAXIMIZED: 'window:is-maximized',
+  WINDOW_MAXIMIZED_EVENT: 'window:maximized-event',
   WINDOW_SHOW_MAIN: 'window:show-main',
   WINDOW_HIDE_TO_BAR: 'window:hide-to-bar',
   FLOATING_BAR_SHOW: 'floating-bar:show',

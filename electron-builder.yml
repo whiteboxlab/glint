@@ -8,9 +8,11 @@ files:
   - out/**/*
   - assets/icon.ico
   - assets/icon-256.png
+  - assets/tray-recording.ico
   - package.json
 asarUnpack:
   - node_modules/ffmpeg-static/**/*
+  - assets/**/*
 win:
   icon: assets/icon.ico
   target:

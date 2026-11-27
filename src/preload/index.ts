@@ -20,6 +20,7 @@ export interface GlintBridge {
   windowMinimize: () => Promise<void>;
   windowMaximizeToggle: () => Promise<boolean>;
   windowIsMaximized: () => Promise<boolean>;
+  onWindowMaximizedChange: (listener: (maximized: boolean) => void) => () => void;
   windowClose: () => Promise<void>;
   windowShowMain: () => Promise<void>;
   windowHideToBar: () => Promise<void>;
@@ -82,6 +83,11 @@ const api: GlintBridge = {
   windowMinimize: () => ipcRenderer.invoke(IPC.WINDOW_MINIMIZE),
   windowMaximizeToggle: () => ipcRenderer.invoke(IPC.WINDOW_MAXIMIZE_TOGGLE),
   windowIsMaximized: () => ipcRenderer.invoke(IPC.WINDOW_IS_MAXIMIZED),
+  onWindowMaximizedChange: (listener) => {
+    const handler = (_e: Electron.IpcRendererEvent, maximized: boolean) => listener(maximized);
+    ipcRenderer.on(IPC.WINDOW_MAXIMIZED_EVENT, handler);
+    return () => ipcRenderer.removeListener(IPC.WINDOW_MAXIMIZED_EVENT, handler);
+  },
   windowClose: () => ipcRenderer.invoke(IPC.WINDOW_CLOSE),
   windowShowMain: () => ipcRenderer.invoke(IPC.WINDOW_SHOW_MAIN),
   windowHideToBar: () => ipcRenderer.invoke(IPC.WINDOW_HIDE_TO_BAR),

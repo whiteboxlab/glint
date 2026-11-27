@@ -187,16 +187,8 @@ export function registerIpcHandlers(ctx: IpcContext): {
   });
 
   ipcMain.handle(IPC.FLOATING_BAR_MINIMIZE_TO_TRAY, () => {
+    // Hide completely silently — never pop up OS balloon notifications that could enter the recording!
     ctx.windows.hideFloatingBar();
-    const cfg = ctx.store.get();
-    if (!cfg.seenTrayMinimizeHint) {
-      ctx.store.update({ seenTrayMinimizeHint: true });
-      const hk = cfg.hotkeys.toggleFloatingBar.replace(/\+/g, ' + ');
-      ctx.tray.showSilentNotice(
-        '隐身悬浮条已缩小到系统托盘',
-        `单击右下角 Glint 托盘图标，或按 ${hk} 可随时呼回（录制中不会弹出完整窗口）。`
-      );
-    }
     return true;
   });
 

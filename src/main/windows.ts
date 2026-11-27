@@ -1,3 +1,4 @@
+import fs from 'fs';
 import path from 'path';
 import { app, BrowserWindow, screen } from 'electron';
 import { IPC } from '../shared/channels';
@@ -73,6 +74,18 @@ export class WindowManager {
         win.show();
       } else {
         win.showInactive();
+      }
+    });
+
+    win.on('maximize', () => {
+      if (!win.isDestroyed()) {
+        win.webContents.send(IPC.WINDOW_MAXIMIZED_EVENT, true);
+      }
+    });
+
+    win.on('unmaximize', () => {
+      if (!win.isDestroyed()) {
+        win.webContents.send(IPC.WINDOW_MAXIMIZED_EVENT, false);
       }
     });
 
@@ -406,9 +419,14 @@ export class WindowManager {
 }
 
 export function getDefaultIconPath(): string {
+  const filename = process.platform === 'win32' ? 'icon.ico' : 'icon-256.png';
+  const appPath = app.getAppPath();
+  const unpackedAppPath = appPath.replace(/app\.asar$/, 'app.asar.unpacked');
   const candidates = [
-    path.join(app.getAppPath(), 'assets', 'icon-256.png'),
-    path.join(process.resourcesPath, 'assets', 'icon-256.png')
+    path.join(unpackedAppPath, 'assets', filename),
+    path.join(appPath, 'assets', filename),
+    path.join(process.resourcesPath, 'assets', filename),
+    path.join(appPath, 'assets', 'icon-256.png')
   ];
-  return candidates[0];
+  return candidates.find((p) => fs.existsSync(p)) || candidates[0];
 }

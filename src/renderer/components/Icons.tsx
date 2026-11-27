@@ -199,6 +199,13 @@ export const IconMaximize: React.FC<IconProps> = ({ size = 13, className }) => (
   </svg>
 );
 
+export const IconUnmaximize: React.FC<IconProps> = ({ size = 13, className }) => (
+  <svg {...baseProps(size, className)}>
+    <rect x="4" y="7.5" width="12.5" height="12.5" rx="1.8" />
+    <path d="M8.5 7.5V5.8A1.8 1.8 0 0 1 10.3 4h7.9A1.8 1.8 0 0 1 20 5.8v7.9a1.8 1.8 0 0 1-1.8 1.8h-1.7" />
+  </svg>
+);
+
 export const IconClose: React.FC<IconProps> = ({ size = 14, className }) => (
   <svg {...baseProps(size, className)}>
     <path d="M6 6l12 12M18 6L6 18" />
