@@ -21,12 +21,13 @@
 
 ## Features
 
-- **Zero External Dependencies**: Ships with bundled FFmpeg. H.264 capture streams take a zero-reencode fast-remux path (`-c:v copy` with `+faststart`) for instant MP4 export, and automatically probe hardware encoders (NVENC / QSV / AMF) when transcoding is needed.
-- **Screen, Window, and Custom Region Capture**: Drag to frame any screen area with 8 resize handles and 16:9 / 9:16 / 1:1 aspect presets, automatically DPI-aligned across scaled displays. An optional click-through perimeter frame marks the recording boundary without ever appearing in the video.
-- **Dual-Channel Audio & True dBFS Meters**: Independent toggles and 18-segment logarithmic dBFS meters with peak hold for both OS loopback system audio and microphone input. Supports input device selection, voice noise suppression, and click-free mid-recording muting.
-- **System Master Mute Warning**: Automatically detects if the Windows master output endpoint is muted while system audio capture is enabled, preventing silent recordings before you hit start.
-- **Capture-Protected Floating Pill**: Excluded from desktop capture via `setContentProtection`. Drag anywhere on screen for live timer, reactive level bars, mute toggles, pause/resume, and finish actions.
-- **Built-in Library & Playback**: Browse saved MP4 recordings with instant thumbnails, smooth streaming playback, quick file reveal, path copy, rename, and safe move-to-trash.
+- **Zero External Dependencies**: Ships with bundled FFmpeg. H.264 streams take a zero-reencode fast-remux path (`-c:v copy` with `+faststart`) for instant MP4 export, and automatically probe GPU encoders (NVENC / QSV / AMF) with software fallback when transcoding is required.
+- **Screen, Window, and Custom Region Capture**: Drag to frame any region with 8 resize handles and `16:9 / 9:16 / 1:1` aspect presets, DPI-aligned across scaled displays. An optional click-through perimeter frame highlights the capture area without appearing in the final video.
+- **One-Click Pre-flight Audio Check**: Plays a gentle chime to verify live OS loopback signal and listens briefly for voice input on the microphone, giving immediate visual confirmation before you start recording.
+- **Headphone Auto-Adapt & Dual-Channel Mixer**: Independent toggles and 18-segment logarithmic dBFS meters for OS loopback system audio and microphone input, with device picker, noise suppression, and click-free mid-recording muting. Automatically reconnects when headphones are plugged or switched, and flags OS mute, 0% volume, or Bluetooth Hands-Free output splits.
+- **Capture-Protected Floating Bar & Smart Tray**: Excluded from desktop capture via `setContentProtection`. Drag anywhere or minimize silently into the system tray—clicking the tray icon while recording toggles only the floating bar and never pops up the full window into the capture.
+- **Auto-Recovery After Sleep or Lock Screen**: Automatically rebuilds desktop capture and resumes the audio context after Windows hibernate, sleep resume, screen unlock, or monitor layout changes.
+- **Instant Library Review & Context Menu**: Automatically opens the Library view with the newly saved MP4 ready to play. Right-click any recording to open in an external player, reveal in folder, copy path, rename, or move to Recycle Bin cleanly without Windows file-lock errors.
 - **Light & Dark Themes**: Local-first, no watermarks, no subscriptions, no telemetry.
 
 <p align="center">

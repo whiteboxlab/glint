@@ -7,6 +7,9 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: write
+
 jobs:
   verify:
     runs-on: windows-latest
@@ -25,7 +28,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Typecheck, test, and build
+      - name: Generate icons, typecheck, test, and build
         run: |
           pnpm run icons
           pnpm run typecheck
@@ -36,9 +39,26 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         run: pnpm run dist
 
+      - name: Verify installer asset integrity
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem dist -Filter "Glint-*-Setup.exe" | Select-Object -First 1
+          if (-not $exe) { throw "Missing Glint NSIS installer in dist/" }
+          if ($exe.Length -lt 30MB) { throw "Installer size too small ($($exe.Length) bytes), aborting release" }
+          Write-Host "Verified installer: $($exe.Name) ($([math]::Round($exe.Length / 1MB, 1)) MB)"
+
       - name: Upload installer artifact
         if: startsWith(github.ref, 'refs/tags/v')
         uses: actions/upload-artifact@v4
         with:
           name: glint-win-x64-installer
           path: dist/Glint-*-Setup.exe
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: false
+          generate_release_notes: true
+          files: dist/Glint-*-Setup.exe
