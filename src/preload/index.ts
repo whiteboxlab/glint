@@ -58,6 +58,7 @@ export interface GlintBridge {
   renameRecording: (filePath: string, newName: string) => Promise<{ ok: boolean; newPath?: string; newFilename?: string; error?: string }>;
   trashRecording: (filePath: string) => Promise<{ ok: boolean; error?: string }>;
   revealRecording: (filePath: string) => Promise<boolean>;
+  openRecordingFile: (filePath: string) => Promise<string>;
   openSaveDir: () => Promise<string>;
   copyFilePath: (filePath: string) => Promise<boolean>;
   getMediaUrl: (filePath: string) => Promise<string>;
@@ -137,6 +138,7 @@ const api: GlintBridge = {
     ipcRenderer.invoke(IPC.LIBRARY_RENAME, { filePath, newName }),
   trashRecording: (filePath) => ipcRenderer.invoke(IPC.LIBRARY_TRASH, filePath),
   revealRecording: (filePath) => ipcRenderer.invoke(IPC.LIBRARY_REVEAL, filePath),
+  openRecordingFile: (filePath) => ipcRenderer.invoke(IPC.LIBRARY_OPEN_FILE, filePath),
   openSaveDir: () => ipcRenderer.invoke(IPC.LIBRARY_OPEN_DIR),
   copyFilePath: (filePath) => ipcRenderer.invoke(IPC.LIBRARY_COPY_PATH, filePath),
   getMediaUrl: (filePath) => ipcRenderer.invoke(IPC.LIBRARY_GET_MEDIA_URL, filePath),

@@ -218,3 +218,11 @@ export const IconRestore: React.FC<IconProps> = ({ size = 15, className }) => (
     <path d="M9 12h6M12 9l3 3-3 3" />
   </svg>
 );
+
+export const IconExternalOpen: React.FC<IconProps> = ({ size = 15, className }) => (
+  <svg {...baseProps(size, className)}>
+    <path d="M14 4h6v6" />
+    <path d="M10 14L20 4" />
+    <path d="M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5" />
+  </svg>
+);

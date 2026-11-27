@@ -48,6 +48,7 @@ export const IPC = {
   LIBRARY_RENAME: 'library:rename',
   LIBRARY_TRASH: 'library:trash',
   LIBRARY_REVEAL: 'library:reveal',
+  LIBRARY_OPEN_FILE: 'library:open-file',
   LIBRARY_OPEN_DIR: 'library:open-dir',
   LIBRARY_COPY_PATH: 'library:copy-path',
   LIBRARY_GET_MEDIA_URL: 'library:get-media-url',

@@ -200,7 +200,7 @@ textarea {
   flex-shrink: 0;
   background: var(--bg-sidebar);
   border-right: 1px solid var(--border-subtle);
-  padding: 14px 10px 12px;
+  padding: 16px 10px 16px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -243,15 +243,15 @@ textarea {
 }
 
 .sidebar-footer {
+  height: 48px;
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding-top: 10px;
+  align-items: center;
   border-top: 1px solid var(--divider);
 }
 
 .sidebar-util-btn {
-  height: 34px;
+  width: 100%;
+  height: 36px;
   padding: 0 10px;
   border-radius: var(--radius-sm);
   display: flex;
@@ -435,7 +435,11 @@ textarea {
 
 .preview-meta-bar {
   width: 100%;
-  padding-top: 10px;
+  height: 48px;
+  padding: 0 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1187,8 +1191,8 @@ textarea {
 }
 
 .recording-thumb {
-  width: 84px;
-  height: 48px;
+  width: 76px;
+  height: 44px;
   border-radius: 6px;
   object-fit: cover;
   background: var(--bg-canvas);
@@ -1215,9 +1219,60 @@ textarea {
 .recording-sub {
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: 12px;
+  gap: 7px;
+  font-size: 11.5px;
   color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* Custom Context Menu Portal (Pure opacity + translateY, Zero scale() Jitter) */
+.context-menu-portal {
+  position: fixed;
+  z-index: 9600;
+  min-width: 176px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: 5px;
+  box-shadow: var(--popover-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: menu-enter 0.12s ease-out;
+}
+
+.context-menu-item {
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+  text-align: left;
+  transition: background-color 0.12s ease;
+}
+
+.context-menu-item:hover {
+  background: var(--bg-subtle);
+}
+
+.context-menu-item.danger {
+  color: var(--accent-record-text);
+}
+
+.context-menu-item.danger:hover {
+  background: var(--accent-record-soft);
+}
+
+.context-menu-sep {
+  height: 1px;
+  background: var(--divider);
+  margin: 3px 6px;
 }
 
 .library-player-panel {

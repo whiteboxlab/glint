@@ -295,34 +295,34 @@ export const StudioView: React.FC<StudioViewProps> = ({
               )}
             </div>
           </div>
+        </div>
 
-          <div className="preview-meta-bar">
-            <div className="preview-meta-group">
-              <span className="meta-datum tabular-nums">
-                {previewWidth > 0 ? `输出 ${previewWidth} × ${previewHeight}` : '等待画面'}
+        <div className="preview-meta-bar">
+          <div className="preview-meta-group">
+            <span className="meta-datum tabular-nums">
+              {previewWidth > 0 ? `输出 ${previewWidth} × ${previewHeight}` : '等待画面'}
+            </span>
+            <span className="meta-datum tabular-nums">{config.fps} fps</span>
+            {isRecording && (
+              <span className="meta-datum tabular-nums" style={{ color: 'var(--accent-record-text)', fontWeight: 600 }}>
+                {recordingState === 'paused' ? '已暂停' : '录制中'} {formatDuration(elapsedMs)}
               </span>
-              <span className="meta-datum tabular-nums">{config.fps} fps</span>
-              {isRecording && (
-                <span className="meta-datum tabular-nums" style={{ color: 'var(--accent-record-text)', fontWeight: 600 }}>
-                  {recordingState === 'paused' ? '已暂停' : '录制中'} {formatDuration(elapsedMs)}
-                </span>
-              )}
-            </div>
+            )}
+          </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              {captureMode === 'region' && !isBusy && (
-                <button type="button" className="soft-btn" onClick={onStartRegionSelect}>
-                  <IconCrop size={14} />
-                  <span>重选区域</span>
-                </button>
-              )}
-              <Tooltip label={`切为隐身悬浮条，不会录进视频 (${formatAccelerator(config.hotkeys.toggleFloatingBar)})`}>
-                <button type="button" className="soft-btn" onClick={onHideToFloatingBar}>
-                  <IconPillBar size={14} />
-                  <span>隐身悬浮条</span>
-                </button>
-              </Tooltip>
-            </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            {captureMode === 'region' && !isBusy && (
+              <button type="button" className="soft-btn" onClick={onStartRegionSelect}>
+                <IconCrop size={14} />
+                <span>重选区域</span>
+              </button>
+            )}
+            <Tooltip label={`切为隐身悬浮条，不会录进视频 (${formatAccelerator(config.hotkeys.toggleFloatingBar)})`}>
+              <button type="button" className="soft-btn" onClick={onHideToFloatingBar}>
+                <IconPillBar size={14} />
+                <span>隐身悬浮条</span>
+              </button>
+            </Tooltip>
           </div>
         </div>
       </section>

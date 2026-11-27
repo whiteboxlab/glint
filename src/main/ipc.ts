@@ -436,6 +436,10 @@ export function registerIpcHandlers(ctx: IpcContext): {
     return ctx.library.reveal(filePath);
   });
 
+  ipcMain.handle(IPC.LIBRARY_OPEN_FILE, (_e, filePath: string) => {
+    return ctx.library.openFile(filePath);
+  });
+
   ipcMain.handle(IPC.LIBRARY_OPEN_DIR, () => {
     return ctx.library.openDir(ctx.store.get().saveDir);
   });

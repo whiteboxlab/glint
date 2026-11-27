@@ -141,6 +141,11 @@ export class RecordingLibrary {
     return true;
   }
 
+  async openFile(filePath: string): Promise<string> {
+    if (!fs.existsSync(filePath)) return '文件不存在';
+    return shell.openPath(filePath);
+  }
+
   async openDir(dirPath: string): Promise<string> {
     fs.mkdirSync(dirPath, { recursive: true });
     return shell.openPath(dirPath);

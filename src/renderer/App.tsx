@@ -1298,6 +1298,7 @@ const MainApp: React.FC = () => {
               onSelect={setSelectedLibraryId}
               onRefresh={() => void refreshLibrary()}
               onOpenSaveDir={() => void window.glint?.openSaveDir()}
+              onOpenExternal={(p) => void window.glint?.openRecordingFile(p)}
               onReveal={(p) => void window.glint?.revealRecording(p)}
               onCopyPath={(p) => {
                 void window.glint?.copyFilePath(p);
