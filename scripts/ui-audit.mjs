@@ -1,10 +1,13 @@
 import http from 'http';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { spawn } from 'child_process';
 
 const ROOT = path.resolve(process.cwd(), 'out/renderer');
-const AUDIT_SCRIPT = 'C:\\Users\\demo\\.agents\\skills\\ui-craft\\scripts\\ui_audit.mjs';
+const AUDIT_SCRIPT =
+  process.env.UI_AUDIT_SCRIPT ||
+  path.join(os.homedir(), '.agents', 'skills', 'ui-craft', 'scripts', 'ui_audit.mjs');
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',

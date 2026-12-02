@@ -31,7 +31,7 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 if (process.platform === 'win32') {
-  app.setAppUserModelId('dev.whitebox.glint');
+  app.setAppUserModelId('com.whiteboxlab.glint');
 }
 
 // Enforce single instance during normal use (bypass during automated selftest)
